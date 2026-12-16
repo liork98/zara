@@ -1,0 +1,50 @@
+name: Monitor
+
+# Runs on your own Mac: Zara needs a normal, visible Chrome, and an always-on job
+# would use up the free GitHub-hosted minutes in under two days.
+# Keep this repository private, as it uses a self-hosted runner.
+on:
+  schedule:
+    - cron: "17 * * * *" # restarts the monitor if it is not running
+  push:
+    branches: [main]
+    paths: ["wishlist.yaml", "zara_monitor/**", "main.py", ".github/workflows/monitor.yml"]
+  workflow_dispatch:
+    inputs:
+      resume:
+        description: Resume after fixing a website change
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zara-monitor
+  # An edit restarts the monitor. The hourly schedule only waits its turn.
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
+jobs:
+  monitor:
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Install
+        run: |
+          venv="$HOME/.zara-monitor/venv"
+          [ -x "$venv/bin/python" ] || python3 -m venv "$venv"
+          "$venv/bin/python" -m pip install --quiet -r requirements.txt
+      - name: Monitor
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          INTERVAL: ${{ vars.CHECK_INTERVAL_SECONDS || '300' }}
+          RESUME: ${{ inputs.resume }}
+        run: |
+          args=(run --interval "$INTERVAL" --duration 19800)
+          if [ "$RESUME" = "true" ]; then args+=(--resume); fi
+          exec "$HOME/.zara-monitor/venv/bin/python" main.py "${args[@]}"

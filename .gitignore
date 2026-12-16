@@ -1,0 +1,9 @@
+# The original scripts: main.py there contains a hardcoded bot token
+/old/
+
+.idea/
+.venv/
+__pycache__/
+*.pyc
+.env
+.DS_Store

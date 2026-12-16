@@ -1,0 +1,68 @@
+{
+  "viewName": "catalog/product-detail/product-detail",
+  "product": {
+    "id": 607988841,
+    "name": "SOFT KNIT JUMPER",
+    "seo": {
+      "seoProductId": "02142295"
+    },
+    "detail": {
+      "colors": [
+        {
+          "id": "620",
+          "productId": 607993055,
+          "name": "Pink",
+          "sizes": [
+            {
+              "name": "XS",
+              "availability": "in_stock"
+            },
+            {
+              "name": "S",
+              "availability": "in_stock"
+            },
+            {
+              "name": "M",
+              "availability": "in_stock"
+            },
+            {
+              "name": "L",
+              "availability": "in_stock"
+            },
+            {
+              "name": "XL",
+              "availability": "in_stock"
+            }
+          ]
+        },
+        {
+          "id": "717",
+          "productId": 610191497,
+          "name": "Chocolate",
+          "sizes": [
+            {
+              "name": "XS",
+              "availability": "low_on_stock"
+            },
+            {
+              "name": "S",
+              "availability": "out_of_stock"
+            },
+            {
+              "name": "M",
+              "availability": "low_on_stock"
+            },
+            {
+              "name": "L",
+              "availability": "in_stock"
+            },
+            {
+              "name": "XL",
+              "availability": "in_stock"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

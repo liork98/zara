@@ -1,0 +1,57 @@
+name: Wishlist
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [add, remove]
+      item:
+        description: Zara link, or code like 5536/027/712
+        required: true
+      size:
+        description: "Size: XS, or XS,S, or any. Required to add"
+        required: false
+      color:
+        description: Colour number or English name (optional)
+        required: false
+
+permissions:
+  contents: write
+  actions: write # to restart the monitor
+
+concurrency:
+  group: zara-wishlist
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: pip install --quiet -r requirements.txt
+      - name: Update the wishlist
+        env:
+          ACTION: ${{ inputs.action }}
+          ITEM: ${{ inputs.item }}
+          SIZE: ${{ inputs.size }}
+          COLOR: ${{ inputs.color }}
+        run: python main.py "$ACTION" --size="$SIZE" --color="$COLOR" -- "$ITEM"
+      - name: Save and restart the monitor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- wishlist.yaml; then
+            echo "Nothing changed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add wishlist.yaml
+          git commit -m "Update wishlist"
+          git push origin HEAD:main
+          # A push made with the workflow token does not trigger other workflows
+          gh workflow run monitor.yml --ref main
