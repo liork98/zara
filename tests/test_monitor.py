@@ -185,19 +185,24 @@ class MonitorTest(unittest.TestCase):
             page(payload=None, challenge=True),
         ):
             self.check(blocked)
+            self.watch(Item(CODE, ("XS",), color="717"))  # each cloud run is a new process
         self.assertEqual(len(self.telegram.sent), 1)
         self.assertFalse(self.monitor.halted)
         self.assertIn("reachable again", self.check(page({}))[0])
+
+    def test_single_block_is_silent(self):
+        self.assertEqual(self.check(page(status=403, payload=None)), [])
+        self.assertNotIn("reachable", " ".join(self.check(page({}))))
 
     def test_block_backs_off(self):
         self.browser.page = page(status=403, payload=None)
         self.monitor.run(300, duration=1000)
         self.assertEqual(self.sleeps[0], 600)
 
-    def test_outages_warn_after_five_failures(self):
+    def test_outages_warn_after_three_failures(self):
         outage = page(status=503, payload=None)
         sent = [len(self.check(outage)) for _ in range(7)]
-        self.assertEqual(sent, [0, 0, 0, 0, 1, 0, 0])
+        self.assertEqual(sent, [0, 0, 1, 0, 0, 0, 0])
         self.assertFalse(self.monitor.halted)
 
     def test_temporary_problems_are_not_site_changes(self):
@@ -324,7 +329,9 @@ class InfrastructureTest(unittest.TestCase):
     def test_token_is_never_logged(self):
         error = requests.ConnectionError("failed: /botSECRET/sendMessage")
         with mock.patch("requests.post", side_effect=error), mock.patch("builtins.print") as printed:
-            self.assertFalse(Telegram("SECRET", "1").send("hello"))
+            telegram = Telegram("SECRET", "1")
+            self.assertFalse(telegram.send("hello"))
+        self.assertTrue(telegram.failed)
         self.assertNotIn("SECRET", str(printed.call_args_list))
 
     def test_cached_page_is_reloaded(self):

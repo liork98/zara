@@ -83,6 +83,9 @@ def run_monitor(args):
         print("Stopped.")
     finally:
         browser.close()
+    if args.once and notifier.failed:
+        # Fail the workflow, so GitHub emails you when Telegram can't
+        sys.exit("A Telegram message could not be delivered. Check both secrets.")
 
 
 def main(argv=None):

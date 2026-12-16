@@ -3,7 +3,7 @@ import os
 import time
 
 from selenium import webdriver
-from selenium.common.exceptions import TimeoutException
+from selenium.common.exceptions import TimeoutException, WebDriverException
 
 from .zara import CheckFailed, Page
 
@@ -39,7 +39,10 @@ class Browser:
         options.add_argument("--disable-notifications")
         self.driver = webdriver.Chrome(options=options)
         self.driver.set_page_load_timeout(45)
-        self.driver.minimize_window()
+        try:
+            self.driver.minimize_window()
+        except WebDriverException:
+            pass  # a virtual screen on a server has nothing to minimize into
 
     def fetch(self, url):
         try:

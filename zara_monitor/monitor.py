@@ -4,7 +4,9 @@ from . import zara
 from .wishlist import normalize
 
 SITE_CHANGE_CONFIRMATIONS = 3
-FAILURES_BEFORE_WARNING = 5
+# Cloud runs are an hour apart and each gets a new IP, so one failure means little
+FAILURES_BEFORE_WARNING = 3
+BLOCKS_BEFORE_WARNING = 3
 MAX_BACKOFF = 3600
 
 
@@ -19,7 +21,6 @@ class Monitor:
         self.notifier = notifier
         self.state = state
         self.sleep = sleep
-        self.blocked_rounds = 0
 
         wanted = {item.key for item in items}
         saved = state.data["items"]
@@ -29,6 +30,10 @@ class Monitor:
     @property
     def halted(self):
         return bool(self.state.data["halted"])
+
+    @property
+    def blocked_rounds(self):
+        return self.state.data.get("blocked_rounds", 0)
 
     def notice(self, name, text):
         """Send a message once, until clear_notice(name)."""
@@ -69,19 +74,20 @@ class Monitor:
             try:
                 self.check(item)
             except zara.Blocked as error:
-                self.blocked_rounds += 1
+                self.state.data["blocked_rounds"] = self.blocked_rounds + 1
+                self.state.save()
                 log(f"{item.code}: {error}")
-                self.notice(
-                    "blocked",
-                    "⚠️ Zara is refusing the monitor's requests. This is a block, not a website "
-                    "change. I'll retry less often and tell you when it works again.",
-                )
+                if self.blocked_rounds >= BLOCKS_BEFORE_WARNING:
+                    self.notice(
+                        "blocked",
+                        "⚠️ Zara is refusing the monitor's requests, so I could miss a restock. This "
+                        "is a block, not a website change. I'll tell you when it works again.",
+                    )
                 return
             except zara.CheckFailed as error:
                 self.record_failure(item, error)
             if self.halted:
                 return
-        self.blocked_rounds = 0
 
     def check(self, item):
         try:
@@ -110,6 +116,7 @@ class Monitor:
                 self.sleep(20)
 
     def mark_working(self, item):
+        self.state.data["blocked_rounds"] = 0
         self.state.data["items"].setdefault(item.key, {})["failures"] = 0
         self.clear_notice(f"failing:{item.key}")
         if self.clear_notice("blocked"):

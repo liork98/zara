@@ -5,30 +5,19 @@ when **your size** can be bought again.
 
 ## How it runs
 
-GitHub Actions starts the monitor **on your Mac** (a "self-hosted runner"), using your repository secrets.
+GitHub's servers check Zara every hour. **Your computer can be off.**
 
-- Zara refuses headless Chrome and plain scripts, so this uses normal Chrome, in a minimized window.
-- Checking around the clock would use up GitHub's free hosted minutes in under two days.
-- Checks only happen while the Mac is on, awake, online and logged in.
-
-Keep the repository **private**: on a public one, others could get code to run on your Mac.
+- Each run opens normal Chrome on a virtual screen, as Zara refuses headless Chrome.
+- What was already seen and sent is saved on the `monitor-state` branch. Don't delete it.
+- GitHub can start scheduled runs late, and occasionally skips one under heavy load.
+- Something that restocks and sells out between two checks will be missed.
 
 ## Setup (once)
 
-1. Create an empty private repository called `zara` at <https://github.com/new>, then run:
-
-       git push -u origin main
-
-   If GitHub rejects the workflow files, your saved token lacks the `workflow` permission.
-2. In **Settings > Secrets and variables > Actions**, add these repository secrets:
+1. In **Settings > Secrets and variables > Actions**, add these repository secrets:
    - `TELEGRAM_BOT_TOKEN`: from @BotFather
    - `TELEGRAM_CHAT_ID`: a group's ID is negative. The bot must be a member of the group.
-3. In **Settings > Actions > Runners > New self-hosted runner > macOS**, follow the commands
-   in a folder outside this project. Instead of the final `./run.sh`, run:
-
-       ./svc.sh install && ./svc.sh start
-
-4. Add your first item (below). Telegram confirms it once it has been checked.
+2. Add your first item (below). Telegram confirms it once it has been checked.
 
 ## Your wishlist
 
@@ -73,7 +62,8 @@ Good to know:
 | 🛍️ BACK IN STOCK | Your size became available. Sent once per restock |
 | 🛍️ Available now | It was already available when you added it |
 | ⚠️ Can't find | Not on Zara Greece, or not in that colour. Keeps looking |
-| ⚠️ Refusing / failing | A block or an outage. Retries, and is not treated as a site change |
+| ⚠️ Refusing / failing | Three checks in a row hit a block or an outage. Keeps retrying |
+| ⚠️ Run failed | The workflow broke. The link opens its log |
 | 🛑 Website changed | Confirmed three times. **All monitoring stops** |
 
 After a 🛑, fix `zara_monitor/zara.py`, push, then run **Actions > Monitor > Run workflow**
@@ -81,9 +71,20 @@ with **resume** checked.
 
 ## Settings
 
-- The interval is 300 seconds. To change it, create the Actions variable `CHECK_INTERVAL_SECONDS`
-  (minimum 30). Shorter intervals make a block by Zara more likely.
-- Zara's own servers may cache a page for some minutes, so very short intervals may not be faster.
+The schedule is the `cron` line in `.github/workflows/monitor.yml`. A private repository gets
+2,000 free minutes a month, shared with your other private repositories, and every run is
+rounded up to whole minutes:
+
+| Check every | Up to about 4 items | Up to about 14 items |
+| --- | --- | --- |
+| 60 minutes (default) | 750 min/month | 1,500 min/month |
+| 30 minutes | 1,500 min/month | 3,000 (over the limit) |
+| 15 minutes | 3,000 (over the limit) | 6,000 (over the limit) |
+
+To check every few minutes on your own computer instead:
+
+    export TELEGRAM_BOT_TOKEN=... TELEGRAM_CHAT_ID=...
+    .venv/bin/python main.py run --interval 120
 
 ## Development
 

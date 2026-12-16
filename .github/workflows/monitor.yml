@@ -1,11 +1,10 @@
 name: Monitor
 
-# Runs on your own Mac: Zara needs a normal, visible Chrome, and an always-on job
-# would use up the free GitHub-hosted minutes in under two days.
-# Keep this repository private, as it uses a self-hosted runner.
+# Runs on GitHub's servers. Hourly keeps a private repository inside the 2,000 free
+# minutes a month: every run is billed as at least one whole minute.
 on:
   schedule:
-    - cron: "17 * * * *" # restarts the monitor if it is not running
+    - cron: "17 * * * *"
   push:
     branches: [main]
     paths: ["wishlist.yaml", "zara_monitor/**", "main.py", ".github/workflows/monitor.yml"]
@@ -17,34 +16,73 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write # alert history is kept on the monitor-state branch
 
 concurrency:
-  group: zara-monitor
-  # An edit restarts the monitor. The hourly schedule only waits its turn.
-  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+  group: zara-cloud-monitor
+  cancel-in-progress: false # cancelling before the save would repeat alerts
+
+env:
+  STATE_BRANCH: monitor-state
 
 jobs:
   monitor:
-    runs-on: [self-hosted, macOS]
-    timeout-minutes: 355
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-          persist-credentials: false
-      - name: Install
+      - name: Restore alert history
+        id: restore
         run: |
-          venv="$HOME/.zara-monitor/venv"
-          [ -x "$venv/bin/python" ] || python3 -m venv "$venv"
-          "$venv/bin/python" -m pip install --quiet -r requirements.txt
-      - name: Monitor
+          mkdir -p ~/.zara-monitor
+          found=0
+          git ls-remote --exit-code --heads origin "refs/heads/$STATE_BRANCH" > /dev/null || found=$?
+          if [ "$found" = 0 ]; then
+            git fetch --quiet --depth=1 origin "$STATE_BRANCH"
+            git show FETCH_HEAD:state.json > ~/.zara-monitor/state.json
+          elif [ "$found" != 2 ]; then
+            exit "$found" # an error, which must not be mistaken for "no history yet"
+          fi
+      - name: Install
+        run: pip install --quiet -r requirements.txt
+      - name: Check Zara
+        timeout-minutes: 8
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          INTERVAL: ${{ vars.CHECK_INTERVAL_SECONDS || '300' }}
           RESUME: ${{ inputs.resume }}
         run: |
-          args=(run --interval "$INTERVAL" --duration 19800)
+          args=(run --once)
           if [ "$RESUME" = "true" ]; then args+=(--resume); fi
-          exec "$HOME/.zara-monitor/venv/bin/python" main.py "${args[@]}"
+          # Zara refuses headless Chrome, so give normal Chrome a virtual screen
+          xvfb-run -a python -u main.py "${args[@]}"
+      - name: Save alert history
+        if: always() && steps.restore.outcome == 'success'
+        run: |
+          state=~/.zara-monitor/state.json
+          [ -f "$state" ] || exit 0
+          if git rev-parse -q --verify FETCH_HEAD > /dev/null &&
+            git show FETCH_HEAD:state.json 2> /dev/null | cmp -s - "$state"; then
+            exit 0
+          fi
+          # A branch with a single commit, replaced on each change
+          blob=$(git hash-object -w "$state")
+          tree=$(printf '100644 blob %s\tstate.json\n' "$blob" | git mktree)
+          commit=$(git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit-tree "$tree" -m "Save alert history")
+          git push --quiet --force origin "$commit:refs/heads/$STATE_BRANCH"
+      - name: Report a failed run
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ] || exit 0
+          curl -sS -o /dev/null --max-time 20 \
+            --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+            --data-urlencode "text=⚠️ The Zara monitor run failed, so stock may not have been checked. $RUN_URL" \
+            "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage"
