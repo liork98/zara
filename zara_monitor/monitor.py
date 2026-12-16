@@ -2,6 +2,7 @@ import time
 from dataclasses import replace
 
 from . import arrivals, zara
+from .history import History
 from .wishlist import display_code, normalize
 
 SITE_CHANGE_CONFIRMATIONS = 3
@@ -24,8 +25,10 @@ def notify_once(notifier, state, name, text):
 
 
 class Monitor:
-    def __init__(self, items, browser, notifier, state, sleep=time.sleep, sections=()):
+    def __init__(self, items, browser, notifier, state, sleep=time.sleep, sections=(), history=None):
         self.items = items
+        self.history = history or History()
+        self.read_zara = False  # whether this round got anything from Zara
         self.sections = list(sections)
         self.browser = browser
         self.notifier = notifier
@@ -87,6 +90,15 @@ class Monitor:
             self.sleep(delay)
 
     def check_all(self):
+        self.history.record_run(self.items, self.sections)
+        self.read_zara = False
+        try:
+            self._check_all()
+        finally:
+            if self.read_zara:
+                self.history.record_success()
+
+    def _check_all(self):
         # Kept in the state, because in the cloud every check is a new process
         if self.blocked_rounds and time.time() < self.state.data.get("retry_at", 0):
             log("Zara blocked recent checks, waiting before trying again")
@@ -133,6 +145,8 @@ class Monitor:
             self.mark_working(item)
             self.clear_notice(f"missing:{item.key}")
             self.handle_stock(item, product, colors)
+            url = item.page_url(self.state.data["items"][item.key])
+            self.history.record_stock(item, product, colors, url)
 
     def find_product(self, item):
         saved = self.state.data["items"].setdefault(item.key, {})
@@ -190,6 +204,7 @@ class Monitor:
         self.mark_reachable()
 
     def mark_reachable(self):
+        self.read_zara = True
         self.state.data["blocked_rounds"] = 0
         self.state.data.pop("retry_at", None)
         if self.clear_notice("blocked"):
@@ -286,6 +301,7 @@ class Monitor:
         self.handle_arrivals(section, saved, products)
 
     def handle_arrivals(self, section, saved, products):
+        since, arrived = saved.get("checked"), []
         if "seen" not in saved:
             # Everything that is already there is the starting point, not news
             log(f"New {section.key}: starting with {len(products)} products")
@@ -303,9 +319,12 @@ class Monitor:
                 if not self.notifier.send(text):
                     break  # the rest is retried next time
                 seen.update(codes)
+                arrived += [product for product in fresh if product.code in codes]
             # Never shrinks: a product that leaves and returns isn't new
             saved["seen"] = sorted(seen)
+        saved["checked"] = self.history.now()
         self.state.save()
+        self.history.record_section(section, len(products), arrived, since)
 
     def record_new_failure(self, section, error):
         saved = self.state.data.setdefault("new", {}).setdefault(section.key, {})

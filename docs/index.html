@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://static.zara.net data:; connect-src https://raw.githubusercontent.com">
+<link rel="icon" href="data:,">
+<title>Zara Stock Watch</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,.10); --series: #2a78d6;
+  --good: #0ca30c; --warning: #fab219; --critical: #d03b3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #fff; --ink-2: #c3c2b7;
+    --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,.10); --series: #3987e5;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1080px; margin: auto; padding: 28px 16px 48px; }
+main.loading { opacity: .6; }
+a { color: inherit; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 17px; margin: 36px 0 12px; }
+h3 { font-size: 14px; margin: 0; }
+p { margin: 0; }
+.sub { color: var(--ink-2); }
+.small { font-size: 12px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+.panel { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px; min-width: 0; }
+.status, .banner { display: flex; gap: 8px; align-items: baseline; }
+.banner { margin-bottom: 12px; }
+.icon { font-weight: 700; }
+.icon.good { color: var(--good); } .icon.warning { color: var(--warning); } .icon.critical { color: var(--critical); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.value { font-size: 30px; font-weight: 600; }
+.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; }
+.item { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; }
+.photo { width: 104px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: var(--grid); }
+.item h3 { overflow-wrap: anywhere; }
+.color { margin-top: 10px; }
+.sizes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.size { border: 1px solid var(--grid); border-radius: 5px; padding: 2px 6px; font-size: 12px; white-space: nowrap; color: var(--ink-2); }
+.size.watched { border: 2px solid var(--ink); color: var(--ink); font-weight: 600; }
+.size.out .label { text-decoration: line-through; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
+.arrivals { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-top: 12px; }
+.arrivals .photo { width: 100%; }
+.arrivals a { text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 8px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 12px; margin-top: 12px; }
+.plot { position: relative; margin-top: 10px; }
+.plot svg { display: block; width: 100%; overflow: visible; }
+.plot text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.plot text.peak { fill: var(--ink); font-weight: 600; }
+.plot .hit { fill: transparent; outline: none; }
+.plot .band:hover .bar, .plot .band:focus-within .bar { opacity: .75; }
+.plot .band:focus-within .hit { stroke: var(--axis); }
+.empty { color: var(--ink-2); padding: 36px 8px; text-align: center; }
+.tip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 8px; white-space: nowrap; font-size: 12px; color: var(--ink-2); }
+.tip strong { color: var(--ink); display: block; font-size: 14px; }
+details { margin-top: 10px; color: var(--ink-2); }
+summary { cursor: pointer; font-size: 12px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 500; }
+footer { margin-top: 28px; }
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <div><h1>Zara Stock Watch</h1><p class="sub">Zara Greece · times in Athens</p></div>
+    <div class="status" id="status" role="status">Loading…</div>
+  </header>
+  <div id="banners"></div>
+  <div class="kpis" id="now"></div>
+
+  <h2>Items you track</h2>
+  <div class="items" id="items"></div>
+  <div class="key small sub">
+    <span><b class="icon good">✓</b> in stock</span>
+    <span><b class="icon warning">!</b> few left</span>
+    <span>◷ coming soon</span>
+    <span>✕ out of stock</span>
+    <span><span class="size watched">bold outline</span> a size you watch</span>
+  </div>
+
+  <h2>New products</h2>
+  <p class="sub" id="sections"></p>
+  <div class="arrivals" id="arrivals"></div>
+
+  <h2>When does Zara restock?</h2>
+  <div class="filters">
+    <label>Period
+      <select id="period">
+        <option value="1">Today</option>
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="90" selected>Last 90 days</option>
+        <option value="0">All time</option>
+      </select>
+    </label>
+    <label>Sizes
+      <select id="scope">
+        <option value="all" selected>All sizes of tracked items</option>
+        <option value="watched">Only sizes I watch</option>
+      </select>
+    </label>
+  </div>
+  <p class="panel" id="insight"></p>
+  <div class="kpis" id="totals" style="margin-top:12px"></div>
+  <div class="charts" id="charts"></div>
+
+  <h2>Recent activity</h2>
+  <div class="panel scroll" id="activity"></div>
+
+  <footer class="small sub" id="footer"></footer>
+</main>
+
+<script>
+"use strict";
+const DATA = "https://raw.githubusercontent.com/liork98/zara/monitor-state/";
+const ACTIONS = "https://github.com/liork98/zara/actions/workflows/monitor.yml";
+const ZONE = "Europe/Athens";
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const DAY_WINDOW = 3 * 3600;   // longer gaps between checks can't say which day it was
+const HOUR_WINDOW = 3600;
+const ENOUGH_RESTOCKS = 10, ENOUGH_DAYS = 14;
+const STALE_AFTER = 3600;
+const STATES = {
+  in_stock: ["✓", "in stock", "good"],
+  low_on_stock: ["!", "few left", "warning"],
+  coming_soon: ["◷", "coming soon", ""],
+  back_soon: ["◷", "back soon", ""],
+  out_of_stock: ["✕", "out of stock", ""],
+};
+let state = null, saved = null;
+
+const $ = (id) => document.getElementById(id);
+const nowSeconds = () => Date.now() / 1000;
+const plural = (count, word) => `${count.toLocaleString("en")} ${word}${count === 1 ? "" : "s"}`;
+const money = (cents) => (typeof cents === "number" ? `€${(cents / 100).toFixed(2)}` : "");
+
+// Names come from Zara and from Telegram messages, so they are only ever set as text
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((child) => child !== null && child !== ""));
+  return node;
+}
+function svg(tag, attributes = {}, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function zaraLink(url, props, ...children) {
+  if (!String(url || "").startsWith("https://www.zara.com/")) return el("span", props, ...children);
+  return el("a", { ...props, href: url, target: "_blank", rel: "noopener noreferrer" }, ...children);
+}
+function photo(url, name) {
+  if (!String(url || "").startsWith("https://static.zara.net/")) return el("div", { className: "photo" });
+  const source = url + (url.includes("?") ? "&" : "?") + "w=352";
+  const image = el("img", { className: "photo", alt: name, src: source, loading: "lazy" });
+  image.onerror = () => image.replaceWith(el("div", { className: "photo" }));
+  return image;
+}
+
+const clock = new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, weekday: "long", hour: "2-digit", hourCycle: "h23" });
+function athens(seconds) {
+  const parts = Object.fromEntries(clock.formatToParts(seconds * 1000).map((p) => [p.type, p.value]));
+  return { day: DAYS.indexOf(parts.weekday), hour: Number(parts.hour) };
+}
+const when = (seconds) => new Date(seconds * 1000).toLocaleString("en-GB",
+  { timeZone: ZONE, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const isoDay = (seconds) => new Date(seconds * 1000).toLocaleDateString("sv-SE", { timeZone: ZONE });
+function ago(seconds) {
+  const minutes = Math.max(0, Math.round((nowSeconds() - seconds) / 60));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 2880) return `${plural(Math.round(minutes / 60), "hour")} ago`;
+  return `${Math.round(minutes / 1440)} days ago`;
+}
+function tile(label, value, note) {
+  return el("div", { className: "panel" },
+    el("div", { className: "sub" }, label),
+    el("div", { className: "value" }, String(value)),
+    note ? el("div", { className: "small sub" }, note) : null);
+}
+function table(headings, rows) {
+  return el("table", {},
+    el("thead", {}, el("tr", {}, ...headings.map((text) => el("th", { scope: "col" }, text)))),
+    el("tbody", {}, ...rows.map((row) => el("tr", {}, ...row.map((cell) => el("td", {}, String(cell)))))));
+}
+
+function renderStatus() {
+  const banners = [];
+  const banner = (kind, text, link) => banners.push(el("div", { className: "panel banner", role: "alert" },
+    el("span", { className: `icon ${kind}` }, kind === "critical" ? "✕" : "!"),
+    el("span", {}, text, link ? el("a", { href: ACTIONS, target: "_blank", rel: "noopener noreferrer" }, link) : null)));
+
+  const last = saved.last_run;
+  const stale = !last || nowSeconds() - last > STALE_AFTER;
+  let [kind, icon, label] = ["good", "✓", "Running"];
+  if (state.halted) {
+    [kind, icon, label] = ["critical", "✕", "Stopped"];
+    banner("critical", "Zara's website changed and the code needs to be modified. All monitoring is stopped.");
+  } else if (stale) {
+    [kind, icon, label] = ["warning", "!", "Not running on schedule"];
+    banner("warning", "No check in the last hour, so restocks are being missed and these statistics have gaps. ", "Start a check or inspect the timer.");
+  } else if (state.blocked_rounds >= 3) {
+    [kind, icon, label] = ["warning", "!", "Blocked by Zara"];
+    banner("warning", "Zara refused the last few checks. The monitor is retrying less often.");
+  }
+  if (state.new_halted) banner("critical", "Zara's New pages changed and the code needs to be modified. New-product alerts are stopped.");
+
+  $("status").replaceChildren(el("span", { className: `icon ${kind}` }, icon),
+    el("span", {}, label, el("span", { className: "sub" }, last ? ` · last run ${ago(last)}` : "")));
+  $("banners").replaceChildren(...banners);
+}
+
+function isMissing(key) {
+  return Boolean((state.notices || {})[`missing:${key}`]);
+}
+
+function renderNow() {
+  let watched = 0, available = 0;
+  for (const [key, item] of Object.entries(saved.items)) {
+    for (const color of item.colors || []) {
+      for (const size of color.sizes) {
+        if (!size.watched) continue;
+        watched += 1;
+        if (!isMissing(key) && (size.state === "in_stock" || size.state === "low_on_stock")) available += 1;
+      }
+    }
+  }
+  $("now").replaceChildren(
+    tile("Items tracked", Object.keys(saved.items).length),
+    tile("Your sizes in stock", available, `of ${watched} watched`),
+    tile("New sections followed", Object.keys(saved.sections).length),
+    tile("Last read from Zara", saved.last_success ? ago(saved.last_success) : "Never"));
+}
+
+function renderItems() {
+  const cards = Object.entries(saved.items).map(([key, item]) => {
+    const colors = item.colors || [];
+    const name = item.name || `Product ${item.code}`;
+    const facts = [];
+    if (colors.length) facts.push(money(colors[0].price));
+    if (item.released) {
+      const date = new Date(item.released);
+      if (!isNaN(date)) facts.push(`on Zara since ${date.toLocaleDateString("en-GB", { timeZone: ZONE, day: "numeric", month: "short", year: "numeric" })}`);
+    }
+    const body = el("div", {},
+      el("h3", {}, zaraLink(item.url, {}, name)),
+      el("p", { className: "small sub" }, facts.filter(Boolean).join(" · ")),
+      el("p", { className: "small sub" }, `Watching ${item.sizes.join(", ")}`));
+    if (isMissing(key)) {
+      body.append(el("p", { className: "small" }, el("b", { className: "icon warning" }, "! "), "Not found on Zara right now. Last known stock:"));
+    }
+    for (const color of colors) {
+      const sizes = color.sizes.map((size) => {
+        const [icon, label, kind] = STATES[size.state] || ["?", size.state, ""];
+        const out = size.state === "out_of_stock";
+        const chip = el("span", { className: `size${size.watched ? " watched" : ""}${out ? " out" : ""}`, title: label },
+          el("b", { className: `icon ${kind}` }, icon), " ", el("span", { className: "label" }, size.name));
+        chip.setAttribute("aria-label", `${size.name}: ${label}${size.watched ? ", watched" : ""}`);
+        return chip;
+      });
+      body.append(el("div", { className: "color small" }, color.name, el("div", { className: "sizes" }, ...sizes)));
+    }
+    body.append(el("p", { className: "small sub", style: "margin-top:10px" },
+      item.checked ? `Checked ${ago(item.checked)}` : "Not checked yet"));
+    return el("article", { className: "panel item" }, photo(colors[0] && colors[0].image, name), body);
+  });
+  $("items").replaceChildren(...(cards.length ? cards
+    : [el("p", { className: "panel empty" }, "Nothing tracked yet. Send the bot /add, a Zara link and your size.")]));
+}
+
+function renderArrivals() {
+  const sections = Object.values(saved.sections);
+  $("sections").textContent = sections.length
+    ? "Following " + sections.map((s) => s.title + (s.count ? ` (${s.count} products)` : "")).join(", ")
+      + (saved.arrivals.length ? "" : ". Nothing new has appeared since you started following.")
+    : "You don't follow a New section yet. Send /new to the bot to pick one.";
+  $("arrivals").replaceChildren(...saved.arrivals.slice(0, 12).map((product) =>
+    zaraLink(product.url, {}, photo(product.image, product.name),
+      el("div", { className: "small" }, product.name),
+      el("div", { className: "small sub" }, [money(product.price), product.section, ago(product.at)].filter(Boolean).join(" · ")))));
+}
+
+function filtered() {
+  const days = Number($("period").value);
+  // Whole Athens days, so "Today" means since midnight
+  const first = days ? isoDay(nowSeconds() - (days - 1) * 86400) : "";
+  const events = saved.events.filter((event) => isoDay(event.at) >= first);
+  const watchedOnly = $("scope").value === "watched";
+  const stock = events.filter((event) => event.type !== "new" && (!watchedOnly || event.watched));
+  return {
+    stock,
+    restocks: stock.filter((event) => event.type === "restock"),
+    soldout: stock.filter((event) => event.type === "soldout"),
+    arrivals: events.filter((event) => event.type === "new"),
+    checks: Object.entries(saved.checks).filter(([day]) => day >= first),
+  };
+}
+
+function countBy(events, unit, length, window) {
+  const counts = new Array(length).fill(0);
+  let unplaced = 0;
+  for (const event of events) {
+    const weight = event.count || 1;
+    if (!event.since || event.at - event.since > window) unplaced += weight;
+    else counts[athens(event.at)[unit]] += weight;
+  }
+  return { counts, unplaced, placed: counts.reduce((a, b) => a + b, 0) };
+}
+
+function chart({ title, subtitle, labels, short, data, noun, coverage, empty }) {
+  const { counts, unplaced, placed } = data;
+  const plot = el("div", { className: "plot" });
+  const card = el("section", { className: "panel" }, el("h3", {}, title), el("p", { className: "small sub" }, subtitle), plot);
+  if (placed) drawBars(plot, { title, labels, short, counts, noun, coverage });
+  else plot.append(el("p", { className: "empty" }, empty));
+  if (unplaced) {
+    card.append(el("p", { className: "small sub" }, `${unplaced} more left out: the checks around them were too far apart to know when they happened.`));
+  }
+  const headings = ["When", noun[0].toUpperCase() + noun.slice(1) + "s"];
+  if (coverage) headings.push("Days monitored");
+  const rows = labels.map((label, i) => (coverage ? [label, counts[i], coverage[i]] : [label, counts[i]]));
+  card.append(el("details", {}, el("summary", {}, "Show as table"), el("div", { className: "scroll" }, table(headings, rows))));
+  return card;
+}
+
+function drawBars(plot, { title, labels, short, counts, noun, coverage }) {
+  // Drawn at the card's real width, so text and bars keep their size on a phone
+  requestAnimationFrame(() => {
+    const width = Math.max(220, plot.clientWidth), height = 190;
+    const left = 30, top = 18, base = height - 24;
+    const highest = Math.max(...counts);
+    const power = 10 ** Math.floor(Math.log10(Math.max(1, highest / 3)));
+    const step = [1, 2, 5, 10].map((n) => Math.max(1, n * power)).find((n) => n * 4 >= highest) || highest;
+    const ceiling = Math.ceil(highest / step) * step;
+    const y = (value) => base - (value / ceiling) * (base - top);
+    const band = (width - left) / counts.length;
+    const thick = Math.min(24, band - 2);
+    const picture = svg("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "group", "aria-label": title });
+    for (let value = 0; value <= ceiling; value += step) {
+      picture.append(
+        svg("line", { x1: left, x2: width, y1: y(value), y2: y(value), stroke: value ? "var(--grid)" : "var(--axis)" }),
+        svg("text", { x: left - 6, y: y(value) + 4, "text-anchor": "end" }, value));
+    }
+    const tip = el("div", { className: "tip", hidden: true });
+    let labelled = false;
+    counts.forEach((count, i) => {
+      const middle = left + band * (i + 0.5);
+      const group = svg("g", { class: "band" });
+      if (count) {
+        const x = middle - thick / 2, t = y(count), r = Math.min(4, thick / 2, base - t);
+        group.append(svg("path", {
+          class: "bar", fill: "var(--series)",
+          d: `M${x},${base}V${t + r}Q${x},${t} ${x + r},${t}H${x + thick - r}Q${x + thick},${t} ${x + thick},${t + r}V${base}Z`,
+        }));
+        if (count === highest && !labelled) {
+          group.append(svg("text", { class: "peak", x: middle, y: t - 5, "text-anchor": "middle" }, count));
+          labelled = true;
+        }
+      }
+      if (short[i]) group.append(svg("text", { x: middle, y: height - 6, "text-anchor": "middle" }, short[i]));
+      const note = coverage ? `${labels[i]} · monitored on ${plural(coverage[i], "day")}` : labels[i];
+      const hit = svg("rect", {
+        class: "hit", x: middle - band / 2, y: top, width: band, height: base - top,
+        tabindex: 0, role: "img", "aria-label": `${note}: ${plural(count, noun)}`,
+      });
+      const show = () => {
+        tip.replaceChildren(el("strong", {}, plural(count, noun)), note);
+        tip.hidden = false;
+        const half = tip.offsetWidth / 2;
+        tip.style.left = `${Math.min(width - half, Math.max(half, middle))}px`;
+        tip.style.top = `${Math.max(tip.offsetHeight, y(count) - 6)}px`;
+      };
+      const hide = () => { tip.hidden = true; };
+      hit.addEventListener("pointermove", show);
+      hit.addEventListener("focus", show);
+      hit.addEventListener("pointerleave", hide);
+      hit.addEventListener("blur", hide);
+      group.append(hit);
+      picture.append(group);
+    });
+    plot.replaceChildren(picture, tip);
+  });
+}
+
+function renderStatistics() {
+  const { stock, restocks, soldout, arrivals, checks } = filtered();
+  const coverage = new Array(7).fill(0);
+  for (const [day] of checks) coverage[(new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7] += 1;
+  const byDay = countBy(restocks, "day", 7, DAY_WINDOW);
+  const byHour = countBy(restocks, "hour", 24, HOUR_WINDOW);
+
+  let insight;
+  if (byDay.placed >= ENOUGH_RESTOCKS && checks.length >= ENOUGH_DAYS) {
+    const highest = Math.max(...byDay.counts);
+    const best = DAYS.filter((_, i) => byDay.counts[i] === highest);
+    insight = best.length > 2
+      ? "No day stands out: restocks are spread across the week."
+      : `Most restocks so far: ${best.join(" and ")}, with ${highest} of ${byDay.placed}${best.length > 1 ? " each" : ""}.`;
+  } else {
+    insight = `Too early to name a restock day. It takes ${ENOUGH_RESTOCKS} timed restocks over ${ENOUGH_DAYS} monitored days. `
+      + `This selection has ${plural(byDay.placed, "restock")} over ${plural(checks.length, "day")}.`;
+  }
+  $("insight").textContent = insight;
+
+  $("totals").replaceChildren(
+    tile("Restocks", restocks.length, "a size became available"),
+    tile("Sell-outs", soldout.length, "a size became unavailable"),
+    tile("New products", arrivals.reduce((sum, event) => sum + event.count, 0), "in sections you follow"),
+    tile("Days monitored", checks.length, plural(checks.reduce((sum, [, count]) => sum + count, 0), "check")));
+
+  const weekdays = { labels: DAYS, short: DAYS.map((day) => day.slice(0, 3)), coverage };
+  const hours = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`);
+  $("charts").replaceChildren(
+    chart({ ...weekdays, title: "Restocks by day of week", subtitle: "Sizes of your tracked items that became available",
+      data: byDay, noun: "restock", empty: "No timed restocks recorded yet." }),
+    chart({ title: "Restocks by time of day", subtitle: "Hour it was detected, Athens time", labels: hours,
+      short: hours.map((label, hour) => (hour % 4 ? "" : label.slice(0, 2))),
+      data: byHour, noun: "restock", empty: "No timed restocks recorded yet." }),
+    chart({ ...weekdays, title: "New products by day of week", subtitle: "Products added to the sections you follow",
+      data: countBy(arrivals, "day", 7, DAY_WINDOW), noun: "product", empty: "No new products recorded yet." }),
+    productTable(stock));
+
+  const recent = [...stock, ...arrivals].sort((a, b) => b.at - a.at).slice(0, 30).map((event) => {
+    if (event.type === "new") return [when(event.at), "🆕 New", `${plural(event.count, "product")} in ${event.section}`, ""];
+    return [when(event.at), event.type === "restock" ? "✓ Back in stock" : "✕ Sold out",
+      `${event.name}, ${event.color}`, event.size + (event.watched ? " (watched)" : "")];
+  });
+  $("activity").replaceChildren(recent.length ? table(["When", "What", "Product", "Size"], recent)
+    : el("p", { className: "empty" }, "No changes recorded in this period yet."));
+}
+
+function productTable(stock) {
+  const products = new Map();
+  for (const event of stock) {
+    const key = `${event.code} ${event.color} ${event.size}`;
+    const row = products.get(key) || { name: `${event.name}, ${event.color}`, size: event.size, back: 0, out: 0 };
+    row[event.type === "restock" ? "back" : "out"] += 1;
+    products.set(key, row);
+  }
+  const rows = [...products.values()].sort((a, b) => b.back - a.back || b.out - a.out).slice(0, 8)
+    .map((row) => [row.name, row.size, row.back, row.out]);
+  return el("section", { className: "panel" },
+    el("h3", {}, "What comes back most"),
+    el("p", { className: "small sub" }, "By product, colour and size"),
+    rows.length ? el("div", { className: "scroll" }, table(["Product", "Size", "Back", "Sold out"], rows))
+      : el("p", { className: "empty" }, "No stock changes recorded yet."));
+}
+
+function render() {
+  renderStatus();
+  renderNow();
+  renderItems();
+  renderArrivals();
+  renderStatistics();
+  $("footer").textContent = `History recorded since ${when(saved.started)}. Data can lag by about 5 minutes.`;
+}
+
+async function getJson(name) {
+  const response = await fetch(DATA + name);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+async function load() {
+  $("app").classList.add("loading");
+  try {
+    [state, saved] = await Promise.all([getJson("state.json"), getJson("history.json")]);
+    render();
+  } catch (error) {
+    $("status").replaceChildren(el("span", { className: "icon warning" }, "!"),
+      el("span", {}, "Can't load the data right now. Retrying every 5 minutes."));
+    console.error(error);
+  } finally {
+    $("app").classList.remove("loading");
+  }
+}
+
+$("period").addEventListener("change", () => saved && renderStatistics());
+$("scope").addEventListener("change", () => saved && renderStatistics());
+let lastWidth = innerWidth;
+addEventListener("resize", () => {
+  if (saved && innerWidth !== lastWidth) {
+    lastWidth = innerWidth;
+    renderStatistics();
+  }
+});
+setInterval(load, 5 * 60 * 1000);
+load();
+</script>
+</body>
+</html>

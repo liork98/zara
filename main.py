@@ -10,6 +10,7 @@ from zara_monitor import wishlist
 from zara_monitor.arrivals import SECTIONS
 from zara_monitor.browser import Browser
 from zara_monitor.commands import Commands
+from zara_monitor.history import History
 from zara_monitor.monitor import Monitor, notify_once
 from zara_monitor.state import State
 from zara_monitor.telegram import Console, ReceiveFailed, Telegram
@@ -110,11 +111,12 @@ def send_replies():
 
 def run_monitor(args):
     if args.dry_run:
-        notifier, state = Console(), State()
+        notifier, state, history = Console(), State(), History()
     else:
         token, chat_id = get_secrets()
         notifier = Telegram(token, chat_id)
         state = State(state_folder() / "state.json")
+        history = History(state_folder() / "history.json")
 
     if args.resume:
         state.data["halted"] = None
@@ -133,7 +135,8 @@ def run_monitor(args):
     sections = [SECTIONS[name] for name in names if name in SECTIONS]
     problems += [f"There is no New section '{name}'" for name in names if name not in SECTIONS]
     browser = Browser()
-    monitor = Monitor(items, browser, notifier, state, sections=sections)
+    monitor = Monitor(items, browser, notifier, state, sections=sections, history=history)
+    history.record_run(items, sections)  # also when there's nothing to check, or it's stopped
     if problems:
         monitor.notice("wishlist", "⚠️ Skipping invalid wishlist entries:\n" + "\n".join(problems))
     else:

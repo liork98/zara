@@ -48,6 +48,8 @@ class Color:
     number: str
     name: str
     sizes: tuple  # (size name, availability) pairs
+    image: str = ""
+    price: object = None  # in cents, or None
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,7 @@ class Product:
     product_id: str
     name: str
     colors: tuple
+    released: object = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +68,7 @@ class Arrival:
     url: str
     price: object  # in cents, or None
     availability: str
+    image: str = ""
 
 
 def _check_loaded(page):
@@ -107,7 +111,8 @@ def parse_page(page, code):
         colors = tuple(_parse_color(color) for color in product["detail"]["colors"])
         if not colors:
             raise SiteChanged("the product has no colours")
-        return Product(found, str(product["id"]), str(product["name"]), colors)
+        released = product.get("firstVisibleDate")
+        return Product(found, str(product["id"]), str(product["name"]), colors, released)
     except (KeyError, TypeError) as error:
         raise SiteChanged(f"unexpected product data ({type(error).__name__}: {error})") from error
 
@@ -121,7 +126,26 @@ def _parse_color(color):
         if availability not in AVAILABLE | UNAVAILABLE:
             raise SiteChanged(f"unknown availability value {availability!r}")
         sizes.append((str(name), availability))
-    return Color(str(color["productId"]), str(color["id"]), str(color["name"]), tuple(sizes))
+    price = color.get("price")
+    return Color(
+        str(color["productId"]),
+        str(color["id"]),
+        str(color["name"]),
+        tuple(sizes),
+        _image(color, "mainImgs"),
+        price if isinstance(price, int) else None,
+    )
+
+
+def _image(container, field):
+    """A photo for the dashboard. It's only decoration, so never a reason to stop."""
+    try:
+        media = container[field]
+        media = media[0] if isinstance(media, list) else media
+        url = media["extraInfo"]["deliveryUrl"]
+        return url if url.startswith("https://static.zara.net/") else ""
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return ""
 
 
 def parse_new_page(page, category, number):
@@ -165,7 +189,11 @@ def _parse_arrival(card):
     price = card.get("price")
     if not isinstance(price, int) or card.get("priceUnavailable"):
         price = None
-    return Arrival(code, str(card["name"]), url, price, str(card.get("availability", "")))
+    try:
+        image = _image(card["detail"]["colors"][0], "pdpMedia")
+    except (KeyError, IndexError, TypeError):
+        image = ""
+    return Arrival(code, str(card["name"]), url, price, str(card.get("availability", "")), image)
 
 
 def select_colors(product, item):

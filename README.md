@@ -5,6 +5,8 @@ Watches [Zara Greece](https://www.zara.com/gr/en/) and sends a Telegram message 
 - an item on your wishlist can be bought again in **your size**
 - a product is added to a **New** section you follow
 
+The [dashboard](#dashboard) shows what you track and when things get restocked.
+
 ## How it runs
 
 GitHub's servers are asked to check Zara every 5 minutes. **Your computer can be off.**
@@ -165,6 +167,20 @@ Sections: `woman`, `man`, `girl`, `boy`, `babygirl`, `babyboy`, `baby`, `beauty`
 - A big drop is sent as up to 3 messages per section, then a link to the rest.
 - "First" means within one check of Zara publishing it on the website, plus a few minutes
   of Zara's caching. It can't see the app's early access or anything not yet published.
+
+## Dashboard
+
+<https://liork98.github.io/zara/> shows what you track (photo, price, every size), whether
+the monitor is running, and on which days and hours restocks and new products appear.
+
+- **Turn it on once:** Settings > Pages > Deploy from a branch > `main`, folder `/docs`.
+  Without that, open `docs/index.html` in a browser: it shows the same live data.
+- **Statistics start on the day the dashboard was added.** Zara publishes no restock history.
+- A restock is only known to be between two checks. It counts towards a weekday if those
+  were at most 3 hours apart, and towards an hour if at most 1 hour. Times are Athens time.
+- Restocks are learned from the products you track, in all their sizes, so they describe
+  those products and not all of Zara.
+- It's public, like the repository. GitHub can delay its data by about 5 minutes.
 
 ## Messages
 

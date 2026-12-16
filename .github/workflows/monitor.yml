@@ -43,7 +43,11 @@ jobs:
           git ls-remote --exit-code --heads origin "refs/heads/$STATE_BRANCH" > /dev/null || found=$?
           if [ "$found" = 0 ]; then
             git fetch --quiet --depth=1 origin "$STATE_BRANCH"
-            git show FETCH_HEAD:state.json > ~/.zara-monitor/state.json
+            for file in $(git ls-tree --name-only FETCH_HEAD); do
+              case "$file" in
+                state.json | history.json) git show "FETCH_HEAD:$file" > ~/.zara-monitor/"$file" ;;
+              esac
+            done
           elif [ "$found" != 2 ]; then
             exit "$found" # an error, which must not be mistaken for "no history yet"
           fi
@@ -85,15 +89,15 @@ jobs:
       - name: Save alert history
         if: always() && steps.restore.outcome == 'success'
         run: |
-          state=~/.zara-monitor/state.json
-          [ -f "$state" ] || exit 0
-          if git rev-parse -q --verify FETCH_HEAD > /dev/null &&
-            git show FETCH_HEAD:state.json 2> /dev/null | cmp -s - "$state"; then
-            exit 0
-          fi
-          # A branch with a single commit, replaced on each change
-          blob=$(git hash-object -w "$state")
-          tree=$(printf '100644 blob %s\tstate.json\n' "$blob" | git mktree)
+          entries=""
+          for file in history.json state.json; do
+            saved=~/.zara-monitor/"$file"
+            [ -f "$saved" ] || continue
+            entries+=$(printf '100644 blob %s\t%s' "$(git hash-object -w "$saved")" "$file")$'\n'
+          done
+          [ -n "$entries" ] || exit 0
+          # A branch with a single commit, replaced on each run. The dashboard reads it.
+          tree=$(printf '%s' "$entries" | git mktree)
           commit=$(git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit-tree "$tree" -m "Save alert history")
