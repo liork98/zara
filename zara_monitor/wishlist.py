@@ -1,12 +1,17 @@
 """The wishlist file, and turning Zara links or codes into items to watch."""
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import parse_qs, urlsplit
 
 import yaml
 
 # Product pages that zara.com/robots.txt explicitly disallows
 DISALLOWED = {"08533782", "05919906", "08521797", "08529727", "08522108", "04786909"}
+
+# Zara prints codes without their first digit: 1110/810 is product 11110810.
+# 0 is clothing, 1 shoes and bags, 2 beauty and some kids' items, 4 home.
+LEADING_DIGITS = "0124"
+PRINTED_CODE = re.compile(r"\d{4}[/ -]\d{3}(?:[/ -]\d{3})?|\d{7}")
 
 
 class WishlistError(ValueError):
@@ -23,6 +28,18 @@ class Item:
     sizes: tuple
     variant: str = ""  # the v1= number in a link, which identifies one colour
     color: str = ""  # colour number or English name
+    short: bool = False  # given as printed, so the code's first digit is unknown
+
+    def candidates(self):
+        """The full codes this item could be."""
+        if not self.short:
+            return [self.code]
+        codes = (digit + self.code[1:] for digit in LEADING_DIGITS)
+        return [code for code in codes if code not in DISALLOWED]
+
+    def page_url(self, saved):
+        """The item's page, using the full code once it has been found."""
+        return replace(self, code=saved.get("code", self.code)).url
 
     @property
     def key(self):
@@ -35,8 +52,12 @@ class Item:
 
 
 def display_code(code):
-    """05536027 as Zara prints it: 5536/027."""
-    return f"{code[1:5] if code.startswith('0') else code[:5]}/{code[5:]}"
+    """11110810 as Zara prints it: 1110/810."""
+    return f"{code[1:5]}/{code[5:]}"
+
+
+def is_printed_code(text):
+    return bool(PRINTED_CODE.fullmatch(text.strip()))
 
 
 def parse_reference(text):
@@ -86,7 +107,7 @@ def parse_item(entry):
     if not sizes:
         raise WishlistError(f"No size given for {reference}. Use 'any' to accept every size.")
 
-    return Item(code, sizes, variant, color.strip() or color_number)
+    return Item(code, sizes, variant, color.strip() or color_number, is_printed_code(reference))
 
 
 def read(path):
@@ -113,7 +134,7 @@ def load(path):
             continue
         if item.key in items:
             sizes = tuple(dict.fromkeys(items[item.key].sizes + item.sizes))
-            item = Item(item.code, sizes, item.variant, item.color)
+            item = replace(item, sizes=sizes)
         items[item.key] = item
     return list(items.values()), problems
 
@@ -145,6 +166,7 @@ def add(path, reference, sizes, color=""):
 
 def remove(path, reference, sizes="", color=""):
     code, variant, color_number = parse_reference(reference)
+    short = is_printed_code(reference)
     color = normalize(color or color_number)
     unwanted = {normalize(size) for size in sizes.split(",") if size.strip()}
     kept, removed = [], False
@@ -154,8 +176,9 @@ def remove(path, reference, sizes="", color=""):
         except WishlistError:
             kept.append(entry)
             continue
+        same_product = item.code == code or ((short or item.short) and item.code[1:] == code[1:])
         if (
-            item.code != code
+            not same_product
             or (color and normalize(item.color) != color)
             or (not color and variant and item.variant != variant)
         ):

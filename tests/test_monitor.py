@@ -233,6 +233,54 @@ class MonitorTest(unittest.TestCase):
         self.assertFalse(self.monitor.halted)
 
 
+class PrintedCodeTest(unittest.TestCase):
+    """Zara prints shoe 11110810 as 1110/810."""
+
+    def setUp(self):
+        quiet = mock.patch("zara_monitor.monitor.log")
+        quiet.start()
+        self.addCleanup(quiet.stop)
+        self.item = wishlist.parse_item({"item": "1110/810/717", "sizes": "XS"})
+        self.existing = {"11110810"}
+        self.fetched = []
+        self.telegram, self.state = FakeTelegram(), State()
+        self.monitor = Monitor([self.item], self, self.telegram, self.state, lambda seconds: None)
+
+    def fetch(self, url):
+        self.fetched.append(url)
+        code = url.split("-p")[1][:8]
+        if code not in self.existing:
+            return page(url="https://www.zara.com/gr/en/", payload={"viewName": "catalog/home"})
+        found = page({"XS": "in_stock"})
+        found.payload["product"]["seo"]["seoProductId"] = code
+        return found
+
+    def test_finds_first_digit_then_remembers_it(self):
+        self.monitor.check_all()
+        self.assertIn("Available now", self.telegram.sent[-1])
+        self.assertIn("-p11110810", self.telegram.sent[-1])
+        self.assertEqual(len(self.fetched), 4)
+        self.monitor.check_all()
+        self.assertEqual(len(self.fetched), 5)
+
+    def test_shared_code_asks_for_link(self):
+        self.existing.add("01110810")
+        self.monitor.check_all()
+        self.assertIn("add it by link", self.telegram.sent[0])
+        self.assertNotIn("code", self.state.data["items"][self.item.key])
+
+    def test_full_code_is_not_guessed(self):
+        self.assertEqual(Item("11110810", ("M",)).candidates(), ["11110810"])
+        self.assertFalse(wishlist.parse_item({"item": "11110810", "sizes": "M"}).short)
+
+    def test_remove_by_printed_code(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "wishlist.yaml"
+            path.write_text("items:\n  - item: '11110810'\n    sizes: ['41']\n")
+            wishlist.remove(path, "1110/810")
+            self.assertEqual(wishlist.load(path)[0], [])
+
+
 class ParserTest(unittest.TestCase):
     def test_reads_real_product(self):
         product = zara.parse_page(page(), CODE)

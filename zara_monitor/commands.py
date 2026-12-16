@@ -57,8 +57,10 @@ def split_arguments(words):
     if "zara.com/" in reference.lower():
         # Rebuilt, so share and tracking parameters don't get published
         reference = wishlist.Item(code, (), variant).url
-    else:
+    elif wishlist.is_printed_code(reference):
         reference = wishlist.display_code(code) + (f"/{color_number}" if color_number else "")
+    else:
+        reference = code + color_number  # a full code, whose first digit must be kept
     return reference, sizes, color
 
 
@@ -180,7 +182,7 @@ class Commands:
             status = "waiting for stock"
         return (
             f"• {title}\nSize {', '.join(item.sizes)}: {status}\n"
-            f"{item.url}\nRemove: /remove_{short_id(item)}"
+            f"{item.page_url(saved)}\nRemove: /remove_{short_id(item)}"
         )
 
 

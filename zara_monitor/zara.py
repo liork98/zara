@@ -24,6 +24,10 @@ class NotFound(Exception):
     """The product or the requested colour is not on Zara Greece right now."""
 
 
+class ColorNotFound(NotFound):
+    """The product exists, but not in the requested colour."""
+
+
 class SiteChanged(Exception):
     """The page loaded, but not in the structure this code understands."""
 
@@ -121,7 +125,7 @@ def select_colors(product, item):
     if not colors:
         # Sorted, because a changed text would be sent as a new warning
         offered = ", ".join(sorted(f"{c.name} ({c.number})" for c in product.colors))
-        raise NotFound(f"That colour is not listed. Colours right now: {offered}")
+        raise ColorNotFound(f"That colour is not listed. Colours right now: {offered}")
     return colors
 
 

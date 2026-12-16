@@ -138,6 +138,8 @@ Good to know:
   or `ONE SIZE ONLY`.
 - A link with `?v1=` watches that exact colour. A code without a colour watches all colours.
   Prefer links: Zara sometimes uses one code for two styles.
+- Printed codes leave out the first digit (`1110/810` is product `11110810`). The monitor
+  finds it. If two products share a code, it asks you for the link.
 - Links from other countries are checked on the Greek site.
 
 ## Messages

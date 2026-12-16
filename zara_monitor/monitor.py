@@ -1,7 +1,8 @@
 import time
+from dataclasses import replace
 
 from . import zara
-from .wishlist import normalize
+from .wishlist import display_code, normalize
 
 SITE_CHANGE_CONFIRMATIONS = 3
 # Cloud runs are minutes apart and each gets a new IP, so a few failures mean little
@@ -110,7 +111,7 @@ class Monitor:
 
     def check(self, item):
         try:
-            product, colors = self.read_stock(item)
+            product, colors = self.find_product(item)
         except zara.NotFound as error:
             self.mark_working(item)
             self.handle_not_found(item, error)
@@ -120,6 +121,37 @@ class Monitor:
             self.mark_working(item)
             self.clear_notice(f"missing:{item.key}")
             self.handle_stock(item, product, colors)
+
+    def find_product(self, item):
+        saved = self.state.data["items"].setdefault(item.key, {})
+        codes = [saved["code"]] if saved.get("code") else item.candidates()
+        found, problem = [], zara.NotFound("The product is not on Zara Greece")
+        for index, code in enumerate(codes):
+            if index:
+                self.sleep(3)
+            try:
+                found.append((code, *self.read_stock(replace(item, code=code))))
+            except zara.ColorNotFound as error:
+                problem = error  # more useful than "not found" for the other digits
+            except zara.NotFound:
+                pass
+        if not found:
+            raise problem
+        if len(found) > 1:
+            choices = "\n".join(
+                f"{product.name}: {replace(item, code=code).url}" for code, product, _ in found
+            )
+            raise zara.NotFound(f"Several products share this code, so add it by link:\n{choices}\n")
+        code, product, colors = found[0]
+        if item.short:
+            saved["code"] = code
+        return product, colors
+
+    def where(self, item):
+        saved = self.state.data["items"].get(item.key, {})
+        if item.short and not saved.get("code"):
+            return f"Code {display_code(item.code)}"
+        return item.page_url(saved)
 
     def read_stock(self, item):
         # A half-rendered page can look like a redesign, so confirm before stopping
@@ -150,7 +182,7 @@ class Monitor:
         if saved["failures"] >= FAILURES_BEFORE_WARNING:
             self.notice(
                 f"failing:{item.key}",
-                f"⚠️ I keep failing to check this item, so I could miss a restock. Still retrying.\n{item.url}",
+                f"⚠️ I keep failing to check this item, so I could miss a restock. Still retrying.\n{self.where(item)}",
             )
 
     def handle_not_found(self, item, error):
@@ -162,7 +194,7 @@ class Monitor:
         self.notice(
             f"missing:{item.key}",
             f"⚠️ I can't find this item on Zara Greece. {error}\n"
-            f"I'll keep looking in case it returns.\n{item.url}",
+            f"I'll keep looking in case it returns.\n{self.where(item)}",
         )
 
     def handle_stock(self, item, product, colors):
@@ -191,7 +223,7 @@ class Monitor:
                     f"(listed: {', '.join(offered) or 'none'}). Check the spelling. "
                     "If it's correct, I'll alert you when it appears."
                 )
-            if self.notifier.send("\n".join(text + [item.url])):
+            if self.notifier.send("\n".join(text + [self.where(item)])):
                 saved["confirmed_sizes"] = [normalize(size) for size in item.sizes]
         else:
             # Forget removed sizes, so adding one again is confirmed again
@@ -204,14 +236,14 @@ class Monitor:
             # "Back" only applies to a size that was already being watched
             title = "Available now" if new_sizes else "BACK IN STOCK"
             details = "\n".join(current[key] for key in fresh)
-            delivered = self.notifier.send(f"🛍️ {title}: {product.name}\n{details}\n{item.url}")
+            delivered = self.notifier.send(f"🛍️ {title}: {product.name}\n{details}\n{self.where(item)}")
         # An alert that wasn't delivered stays unsaved, so the next round retries it
         saved["available"] = sorted(set(current) if delivered else already & set(current))
         self.state.save()
 
     def halt(self, item, error):
         log(f"Site change confirmed: {error}")
-        self.state.data["halted"] = {"reason": str(error), "url": item.url, "notified": False}
+        self.state.data["halted"] = {"reason": str(error), "url": self.where(item), "notified": False}
         self.state.save()
         self.announce_halt()
 
