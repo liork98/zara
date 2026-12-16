@@ -58,7 +58,17 @@ class Product:
     colors: tuple
 
 
-def parse_page(page, code):
+@dataclass(frozen=True)
+class Arrival:
+    code: str
+    name: str
+    url: str
+    price: object  # in cents, or None
+    availability: str
+
+
+def _check_loaded(page):
+    """Raise if the page can't be used, and return the parts of its address."""
     parts = urlsplit(page.url)
     if page.status in (401, 403, 429) or page.title.strip() == "Access Denied" or page.challenge:
         raise Blocked(f"Zara refused the request (HTTP {page.status})")
@@ -70,10 +80,14 @@ def parse_page(page, code):
     if not page.ready:
         raise CheckFailed("The page did not finish loading")
     if page.status in (404, 410):
-        raise NotFound("Zara says this product does not exist")
+        raise NotFound("Zara says this page does not exist")
     if not parts.path.startswith("/gr/"):
         raise CheckFailed("Zara redirected away from the Greek site")
+    return parts
 
+
+def parse_page(page, code):
+    parts = _check_loaded(page)
     payload = page.payload
     if not isinstance(payload, dict):
         raise SiteChanged("window.zara.viewPayload is missing")
@@ -108,6 +122,50 @@ def _parse_color(color):
             raise SiteChanged(f"unknown availability value {availability!r}")
         sizes.append((str(name), availability))
     return Color(str(color["productId"]), str(color["id"]), str(color["name"]), tuple(sizes))
+
+
+def parse_new_page(page, category, number):
+    """Return (the products on a New page, whether it is the last page)."""
+    parts = _check_loaded(page)
+    if not parts.path.endswith(f"-l{category}.html"):
+        raise SiteChanged("the New section moved to another address")
+    if not isinstance(page.payload, dict):
+        raise SiteChanged("window.zara.viewPayload is missing")
+    try:
+        pages = page.payload["paginationInfo"]
+        if pages["page"] != number or not isinstance(pages["isLastPage"], bool):
+            raise SiteChanged("the New section's pages work differently")
+        groups = page.payload["productGroups"]
+        if not isinstance(groups, list):
+            raise SiteChanged("the New product list has a new format")
+        arrivals, cards = {}, 0
+        for group in groups:
+            for element in group["elements"]:
+                for card in element.get("commercialComponents") or []:
+                    cards += 1
+                    if card["type"] != "Product":
+                        continue  # looks and banners
+                    arrival = _parse_arrival(card)
+                    if arrival:
+                        arrivals.setdefault(arrival.code, arrival)
+    except (KeyError, TypeError, AttributeError) as error:
+        raise SiteChanged(f"unexpected New page data ({type(error).__name__}: {error})") from error
+    if not arrivals:
+        if cards:
+            raise SiteChanged("no products could be read from the New section")
+        raise CheckFailed("The New section is empty right now")
+    return list(arrivals.values()), pages["isLastPage"]
+
+
+def _parse_arrival(card):
+    code = card["seo"]["seoProductId"]
+    if not re.fullmatch(r"\d{8}", code or ""):
+        return None
+    url = f"https://www.zara.com/gr/en/{card['seo'].get('keyword') or ''}-p{code}.html?v1={card['id']}"
+    price = card.get("price")
+    if not isinstance(price, int) or card.get("priceUnavailable"):
+        price = None
+    return Arrival(code, str(card["name"]), url, price, str(card.get("availability", "")))
 
 
 def select_colors(product, item):

@@ -110,17 +110,33 @@ def parse_item(entry):
     return Item(code, sizes, variant, color.strip() or color_number, is_printed_code(reference))
 
 
-def read(path):
+def read_file(path):
     try:
         with open(path, encoding="utf-8") as file:
             # BaseLoader keeps everything as text: 02142275 is not octal, NO is not False
             data = yaml.load(file, Loader=yaml.BaseLoader) or {}
     except yaml.YAMLError as error:
         raise WishlistError(f"wishlist.yaml is not valid YAML: {error}") from error
-    entries = (data.get("items") or []) if isinstance(data, dict) else None
+    if not isinstance(data, dict):
+        raise WishlistError("wishlist.yaml must contain a list called 'items'")
+    return data
+
+
+def read(path):
+    entries = read_file(path).get("items") or []
     if not isinstance(entries, list):
         raise WishlistError("wishlist.yaml must contain a list called 'items'")
     return entries
+
+
+def read_new(path):
+    """The New sections to watch."""
+    names = read_file(path).get("new") or []
+    if isinstance(names, str):
+        names = names.split(",")
+    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+        raise WishlistError("'new' must be a list of sections, like [woman, man]")
+    return list(dict.fromkeys(normalize(name) for name in names if name.strip()))
 
 
 def load(path):
@@ -140,8 +156,16 @@ def load(path):
 
 
 def write(path, entries):
+    _save(path, {**read_file(path), "items": entries})
+
+
+def write_new(path, names):
+    _save(path, {**read_file(path), "new": names})
+
+
+def _save(path, data):
     with open(path, "w", encoding="utf-8") as file:
-        yaml.safe_dump({"items": entries}, file, sort_keys=False, allow_unicode=True)
+        yaml.safe_dump(data, file, sort_keys=False, allow_unicode=True)
 
 
 def add(path, reference, sizes, color=""):

@@ -7,6 +7,7 @@ import hashlib
 import re
 
 from . import wishlist
+from .arrivals import SECTIONS
 from .wishlist import WishlistError, normalize
 
 HELP = """Send me:
@@ -14,6 +15,7 @@ HELP = """Send me:
 /add <link or code> <size>
 /list
 /remove <link or code> [size]
+/new - get notified about new products
 
 Examples:
 /add https://www.zara.com/gr/en/...-p05536027.html?v1=620348433 XS
@@ -113,6 +115,14 @@ class Commands:
             return self.remove(words[1:])
         if command.startswith("/remove_"):
             return self.remove_by_id(command[len("/remove_") :])
+        if command == "/new":
+            return self.follow(words[1:]) if words[1:] else self.show_new()
+        if command == "/new_off":
+            return self.unfollow(words[1:])
+        if command.startswith("/new_off_"):
+            return self.unfollow([command[len("/new_off_") :]])
+        if command.startswith("/new_"):
+            return self.follow([command[len("/new_") :]])
         if command in ("/start", "/help") or private:
             return HELP
         return None
@@ -155,6 +165,47 @@ class Commands:
         wishlist.write(self.path, kept)
         return "🗑️ Removed."
 
+    def show_new(self):
+        followed = wishlist.read_new(self.path)
+        lines = ["🆕 Get notified about new products. Tap to switch on or off:"]
+        for key, section in SECTIONS.items():
+            if key in followed:
+                lines.append(f"✅ {section.title}: /new_off_{key}")
+            else:
+                lines.append(f"▫️ {section.title}: /new_{key}")
+        if self.state.data.get("new_halted"):
+            lines.append("🛑 Stopped right now, because Zara's New pages changed.")
+        return "\n".join(lines)
+
+    def follow(self, words):
+        wanted = section_keys(words)
+        if wanted and wanted[0] == "off":
+            return self.unfollow(wanted[1:])
+        if wanted == ["all"]:
+            wanted = list(SECTIONS)
+        if not wanted or any(key not in SECTIONS for key in wanted):
+            return "❌ I don't know that section.\n\n" + self.show_new()
+        followed = wishlist.read_new(self.path)
+        added = [key for key in dict.fromkeys(wanted) if key not in followed]
+        if not added:
+            return "You already follow that. Send /new to see the sections."
+        wishlist.write_new(self.path, followed + added)
+        reply = f"✅ Following new products in {', '.join(SECTIONS[key].title for key in added)}."
+        if self.state.data["halted"] or self.state.data.get("new_halted"):
+            return reply + " ⚠️ It's stopped right now, because Zara's website changed."
+        return reply + " I'm saving what is there now, so you only hear about the next ones."
+
+    def unfollow(self, words):
+        followed, unwanted = wishlist.read_new(self.path), section_keys(words)
+        if not unwanted or unwanted == ["all"]:
+            unwanted = followed
+        removed = [key for key in followed if key in unwanted]
+        if not removed:
+            return "You don't follow that. Send /new to see the sections."
+        wishlist.write_new(self.path, [key for key in followed if key not in removed])
+        titles = [SECTIONS[key].title if key in SECTIONS else key for key in removed]
+        return f"🔕 Stopped following new products in {', '.join(titles)}."
+
     def show(self):
         items, problems = wishlist.load(self.path)
         blocks = [self.describe(item) for item in items]
@@ -162,6 +213,9 @@ class Commands:
             blocks.append("Invalid entries in wishlist.yaml:\n" + "\n".join(problems))
         if not blocks:
             blocks.append("Your wishlist is empty.\n" + HELP)
+        followed = [SECTIONS[key].title for key in wishlist.read_new(self.path) if key in SECTIONS]
+        if followed:
+            blocks.append(f"🆕 New products: {', '.join(followed)}. Change: /new")
         if self.state.data["halted"]:
             blocks.insert(0, "🛑 Monitoring is stopped: Zara's website changed.")
         return "\n\n".join(blocks)
@@ -184,6 +238,10 @@ class Commands:
             f"• {title}\nSize {', '.join(item.sizes)}: {status}\n"
             f"{item.page_url(saved)}\nRemove: /remove_{short_id(item)}"
         )
+
+
+def section_keys(words):
+    return [key for key in " ".join(words).replace(",", " ").lower().split() if key]
 
 
 def split_reply(text):

@@ -1,7 +1,7 @@
 import time
 from dataclasses import replace
 
-from . import zara
+from . import arrivals, zara
 from .wishlist import display_code, normalize
 
 SITE_CHANGE_CONFIRMATIONS = 3
@@ -24,12 +24,19 @@ def notify_once(notifier, state, name, text):
 
 
 class Monitor:
-    def __init__(self, items, browser, notifier, state, sleep=time.sleep):
+    def __init__(self, items, browser, notifier, state, sleep=time.sleep, sections=()):
         self.items = items
+        self.sections = list(sections)
         self.browser = browser
         self.notifier = notifier
         self.state = state
         self.sleep = sleep
+
+        # Forgotten when switched off, so switching on again doesn't announce a backlog
+        followed = {section.key for section in self.sections}
+        seen = state.data.get("new", {})
+        if set(seen) - followed:
+            state.data["new"] = {key: value for key, value in seen.items() if key in followed}
 
         wanted = {item.key for item in items}
         saved = state.data["items"]
@@ -84,11 +91,16 @@ class Monitor:
         if self.blocked_rounds and time.time() < self.state.data.get("retry_at", 0):
             log("Zara blocked recent checks, waiting before trying again")
             return
-        for index, item in enumerate(self.items):
+        targets = [(self.check, self.record_failure, item) for item in self.items]
+        if not self.state.data.get("new_halted"):
+            targets += [(self.check_new, self.record_new_failure, s) for s in self.sections]
+        else:
+            self.announce_new_halt()
+        for index, (check, record_failure, target) in enumerate(targets):
             if index:
                 self.sleep(3)
             try:
-                self.check(item)
+                check(target)
             except zara.Blocked as error:
                 self.state.data["blocked_rounds"] = self.blocked_rounds + 1
                 extra = self.blocked_rounds - BLOCKS_BEFORE_BACKOFF
@@ -96,7 +108,7 @@ class Monitor:
                     wait = min(MAX_BACKOFF, 600 * 2 ** min(extra, 3))
                     self.state.data["retry_at"] = time.time() + wait
                 self.state.save()
-                log(f"{item.code}: {error}")
+                log(str(error))
                 if self.blocked_rounds >= BLOCKS_BEFORE_WARNING:
                     self.notice(
                         "blocked",
@@ -105,8 +117,8 @@ class Monitor:
                     )
                 return
             except zara.CheckFailed as error:
-                self.record_failure(item, error)
-            if self.halted:
+                record_failure(target, error)
+            if self.halted or (check == self.check_new and self.state.data.get("new_halted")):
                 return
 
     def check(self, item):
@@ -154,23 +166,32 @@ class Monitor:
         return item.page_url(saved)
 
     def read_stock(self, item):
+        def read():
+            product = zara.parse_page(self.browser.fetch(item.url), item.code)
+            return product, zara.select_colors(product, item)
+
+        return self.confirmed(read, item.code)
+
+    def confirmed(self, read, label):
         # A half-rendered page can look like a redesign, so confirm before stopping
         for attempt in range(1, SITE_CHANGE_CONFIRMATIONS + 1):
             try:
-                product = zara.parse_page(self.browser.fetch(item.url), item.code)
-                return product, zara.select_colors(product, item)
+                return read()
             except zara.SiteChanged as error:
                 if attempt == SITE_CHANGE_CONFIRMATIONS:
                     raise
-                log(f"{item.code}: possible site change ({error}), checking again")
+                log(f"{label}: possible site change ({error}), checking again")
                 self.browser.close()
                 self.sleep(20)
 
     def mark_working(self, item):
-        self.state.data["blocked_rounds"] = 0
-        self.state.data.pop("retry_at", None)
         self.state.data["items"].setdefault(item.key, {})["failures"] = 0
         self.clear_notice(f"failing:{item.key}")
+        self.mark_reachable()
+
+    def mark_reachable(self):
+        self.state.data["blocked_rounds"] = 0
+        self.state.data.pop("retry_at", None)
         if self.clear_notice("blocked"):
             self.notifier.send("✅ Zara is reachable again. Monitoring is back to normal.")
 
@@ -240,6 +261,73 @@ class Monitor:
         # An alert that wasn't delivered stays unsaved, so the next round retries it
         saved["available"] = sorted(set(current) if delivered else already & set(current))
         self.state.save()
+
+    def check_new(self, section):
+        saved = self.state.data.setdefault("new", {}).setdefault(section.key, {})
+
+        def load(url, number):
+            return self.confirmed(
+                lambda: zara.parse_new_page(self.browser.fetch(url), section.category, number),
+                f"New {section.key}",
+            )
+
+        try:
+            products, last_page = arrivals.read_section(
+                section, load, saved.get("page", 1), self.sleep
+            )
+        except zara.SiteChanged as error:
+            self.state.data["new_halted"] = {"reason": str(error), "url": section.url, "notified": False}
+            self.state.save()
+            self.announce_new_halt()
+            return
+        self.mark_reachable()
+        self.clear_notice(f"new-failing-{section.key}")
+        saved.update(page=last_page, failures=0)
+        self.handle_arrivals(section, saved, products)
+
+    def handle_arrivals(self, section, saved, products):
+        if "seen" not in saved:
+            # Everything that is already there is the starting point, not news
+            log(f"New {section.key}: starting with {len(products)} products")
+            text = (
+                f"👀 Watching New in {section.title}. It has {len(products)} products now, "
+                f"and I'll message you about the next ones.\n{section.url}"
+            )
+            if self.notifier.send(text):
+                saved["seen"] = sorted(product.code for product in products)
+        else:
+            seen = set(saved["seen"])
+            fresh = [product for product in products if product.code not in seen]
+            log(f"New {section.key}: {len(products)} products, {len(fresh)} new")
+            for text, codes in arrivals.build_messages(section, fresh) if fresh else ():
+                if not self.notifier.send(text):
+                    break  # the rest is retried next time
+                seen.update(codes)
+            # Never shrinks: a product that leaves and returns isn't new
+            saved["seen"] = sorted(seen)
+        self.state.save()
+
+    def record_new_failure(self, section, error):
+        saved = self.state.data.setdefault("new", {}).setdefault(section.key, {})
+        saved["failures"] = saved.get("failures", 0) + 1
+        self.state.save()
+        log(f"New {section.key}: {error} (failure {saved['failures']})")
+        if saved["failures"] >= FAILURES_BEFORE_WARNING:
+            self.notice(
+                f"new-failing-{section.key}",
+                f"⚠️ I keep failing to read New in {section.title}. Still retrying.\n{section.url}",
+            )
+
+    def announce_new_halt(self):
+        halted = self.state.data["new_halted"]
+        if not halted["notified"]:
+            halted["notified"] = self.notifier.send(
+                "🛑 Zara's New pages changed and the code needs to be modified.\n"
+                "I stopped watching for new products. Your wishlist is still monitored.\n"
+                f"Problem: {halted['reason']}\nPage: {halted['url']}\n"
+                "After fixing it, run the Monitor workflow with 'resume' checked."
+            )
+            self.state.save()
 
     def halt(self, item, error):
         log(f"Site change confirmed: {error}")

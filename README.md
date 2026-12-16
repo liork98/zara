@@ -1,7 +1,9 @@
 # Zara Greece back-in-stock monitor
 
-Watches a wishlist on [Zara Greece](https://www.zara.com/gr/en/) and sends a Telegram message
-when **your size** can be bought again.
+Watches [Zara Greece](https://www.zara.com/gr/en/) and sends a Telegram message when
+
+- an item on your wishlist can be bought again in **your size**
+- a product is added to a **New** section you follow
 
 ## How it runs
 
@@ -27,6 +29,9 @@ You add items by messaging the bot, and it messages you when they are back. Setu
 | `/list` | Shows the wishlist, with a remove command to tap under each item |
 | `/remove 5536/027/712` | Removes the item |
 | `/remove 5536/027/712 M` | Removes only size M |
+| `/new` | Shows the New sections, to tap on or off |
+| `/new woman man` | Follows new products in those sections (`/new all` for every one) |
+| `/new off woman` | Stops following one (`/new off` for every one) |
 | `/help` | Shows examples |
 
 - **Answers are not instant.** The bot reads messages each time the monitor runs. For an
@@ -142,6 +147,25 @@ Good to know:
   finds it. If two products share a code, it asks you for the link.
 - Links from other countries are checked on the Greek site.
 
+## New products
+
+Send `/new` to the bot and tap a section, or list them in `wishlist.yaml`:
+
+```yaml
+new: [woman, man]
+```
+
+Sections: `woman`, `man`, `girl`, `boy`, `babygirl`, `babyboy`, `baby`, `beauty`, `home`, `homekids`.
+
+- When you switch a section on, what is already there is saved silently. You get a 🆕 message
+  only for products that appear afterwards, with price and link.
+- To watch one for a size, copy its link into `/add <link> XS`.
+- Each product is announced once per section. A new colour of a product that was already
+  there is not a new product, and neither is one that leaves and comes back.
+- A big drop is sent as up to 3 messages per section, then a link to the rest.
+- "First" means within one check of Zara publishing it on the website, plus a few minutes
+  of Zara's caching. It can't see the app's early access or anything not yet published.
+
 ## Messages
 
 | Message | Meaning |
@@ -152,6 +176,8 @@ Good to know:
 | ⚠️ Can't find | Not on Zara Greece, or not in that colour. Keeps looking |
 | ⚠️ Refusing / failing | Six checks in a row hit a block or an outage. Keeps retrying, less often if blocked |
 | ⚠️ Run failed | The workflow broke. Sent once per series of failures. The link opens its log |
+| 🆕 New in | Products appeared in a section you follow |
+| 🛑 New pages changed | Only new-product alerts stop. The wishlist continues |
 | 🛑 Website changed | Confirmed three times. **All monitoring stops** |
 
 After a 🛑, fix `zara_monitor/zara.py`, push, then run **Actions > Monitor > Run workflow**

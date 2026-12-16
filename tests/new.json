@@ -1,0 +1,371 @@
+{
+  "viewName": "catalog/products-category-legacy",
+  "paginationInfo": {
+    "isDisabled": false,
+    "isLastPage": true,
+    "page": 12,
+    "pageSize": 20
+  },
+  "productGroups": [
+    {
+      "elements": [
+        {
+          "commercialComponents": [
+            {
+              "availability": "in_stock",
+              "id": 605316554,
+              "name": "DARTED POPLIN SHIRT WITH BACK BUTTON",
+              "price": 2595,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "01971051",
+                "keyword": "poplin-shirt-with-darts-and-back-button"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 622009936,
+              "name": "LONG CARGO BERMUDA SHORTS",
+              "price": 3995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "08051689",
+                "keyword": "long-cargo-bermuda-shorts"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 621858264,
+              "name": "REVERSIBLE DOUBLE-FACED JACKET",
+              "price": 6995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "08073251",
+                "keyword": "reversible-double-faced-jacket"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 607198402,
+              "name": "POPLIN HIGH NECK SHIRT",
+              "price": 2595,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "02025534",
+                "keyword": "poplin-high-neck-shirt"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 621858425,
+              "name": "DARTED POPLIN SHIRT WITH BACK BUTTON",
+              "price": 2595,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "01971051",
+                "keyword": "poplin-shirt-with-darts-and-back-button"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 605305353,
+              "name": "WIDE-LEG CORDUROY TROUSERS",
+              "price": 3595,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "07484115",
+                "keyword": "wide-leg-corduroy-trousers"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 621858263,
+              "name": "BELTED HIGH COLLAR COAT",
+              "price": 4995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "03046321",
+                "keyword": "belted-high-collar-coat"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 621858269,
+              "name": "OVERSIZE DOUBLE-BREASTED BLAZER",
+              "price": 3995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "02753522",
+                "keyword": "double-breasted-oversize-blazer"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 621858427,
+              "name": "POPLIN HIGH NECK SHIRT",
+              "price": 2595,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "02025534",
+                "keyword": "poplin-high-neck-shirt"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 605300811,
+              "name": "ARGYLE OFF-THE-SHOULDER KNIT JUMPER",
+              "price": 2995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "05755009",
+                "keyword": "argyle-off-shoulder-knit-jumper"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 621858262,
+              "name": "PATENT HEELED SHOES",
+              "price": 2995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "12208910",
+                "keyword": "patent-heeled-shoes"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 621858261,
+              "name": "POLYAMIDE WIDE STRAP T-SHIRT",
+              "price": 995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "03905681",
+                "keyword": "polyamide-wide-strap-t-shirt"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 621858259,
+              "name": "POLYAMIDE WIDE STRAP T-SHIRT",
+              "price": 995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "03905681",
+                "keyword": "polyamide-wide-strap-t-shirt"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "IN_STOCK",
+              "id": 622596874,
+              "name": "LOOK",
+              "price": 2590,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "T9226187983",
+                "keyword": ""
+              },
+              "type": "Bundle"
+            },
+            {
+              "availability": "in_stock",
+              "id": 621858258,
+              "name": "JEANS Z1975 STRAIGHT HIGH-WAIST LONG LENGTH",
+              "price": 2795,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "08228024",
+                "keyword": "jeans-z1975-straight-high-waist-long-length"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 621858266,
+              "name": "SOFT KNIT JUMPER",
+              "price": 2995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "02142295",
+                "keyword": "soft-knit-jumper"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "IN_STOCK",
+              "id": 622596876,
+              "name": "LOOK",
+              "price": 5590,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "T9992895055",
+                "keyword": ""
+              },
+              "type": "Bundle"
+            }
+          ]
+        },
+        {
+          "commercialComponents": [
+            {
+              "availability": "in_stock",
+              "id": 622419598,
+              "name": "SHORT WASHED EFFECT ANORAK WITH HOODIE",
+              "price": 4995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "04749715",
+                "keyword": "washed-effect-short-anorak-with-hoodie"
+              },
+              "type": "Product"
+            }
+          ]
+        },
+        {
+          "commercialComponents": [
+            {
+              "availability": "in_stock",
+              "id": 622010092,
+              "name": "RAGLAN SLEEVE T-SHIRT",
+              "price": 1295,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "04174709",
+                "keyword": "raglan-sleeve-t-shirt"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 622010099,
+              "name": "CONTRAST PIPING POLO JUMPER",
+              "price": 2995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "05536108",
+                "keyword": "contrast-piping-polo-jumper"
+              },
+              "type": "Product"
+            }
+          ]
+        },
+        {
+          "commercialComponents": [
+            {
+              "availability": "in_stock",
+              "id": 622009963,
+              "name": "TRF PRINTED BAGGY FIT JEANS",
+              "price": 3595,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "04365211",
+                "keyword": "animal-print-baggy-fit-trf-jeans"
+              },
+              "type": "Product"
+            }
+          ]
+        },
+        {
+          "commercialComponents": [
+            {
+              "availability": "in_stock",
+              "id": 622009948,
+              "name": "RAGLAN SLEEVE T-SHIRT",
+              "price": 1295,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "04174709",
+                "keyword": "raglan-sleeve-t-shirt"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 622010232,
+              "name": "OVERSIZE CARGO TROUSERS",
+              "price": 3595,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "00695250",
+                "keyword": "printed-oversize-cargo-trousers"
+              },
+              "type": "Product"
+            }
+          ]
+        },
+        {
+          "commercialComponents": [
+            {
+              "availability": "IN_STOCK",
+              "id": 622419587,
+              "name": "LOOK",
+              "price": 20070,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "T9657044466",
+                "keyword": ""
+              },
+              "type": "Bundle"
+            }
+          ]
+        },
+        {
+          "commercialComponents": [
+            {
+              "availability": "in_stock",
+              "id": 622009944,
+              "name": "SOFT HIGH NECK CARDIGAN",
+              "price": 2795,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "05536222",
+                "keyword": "soft-high-neck-cardigan"
+              },
+              "type": "Product"
+            },
+            {
+              "availability": "in_stock",
+              "id": 622009969,
+              "name": "SHORT SLEEVE KNIT WRAP TOP",
+              "price": 2295,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "02142228",
+                "keyword": "short-sleeve-knit-crossover-top"
+              },
+              "type": "Product"
+            }
+          ]
+        },
+        {
+          "commercialComponents": [
+            {
+              "availability": "in_stock",
+              "id": 621858434,
+              "name": "DOUBLE-FACED JACKET WITH TABS",
+              "price": 6995,
+              "priceUnavailable": false,
+              "seo": {
+                "seoProductId": "04341714",
+                "keyword": "double-faced-jacket-with-tabs"
+              },
+              "type": "Product"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

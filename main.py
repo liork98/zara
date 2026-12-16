@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from zara_monitor import wishlist
+from zara_monitor.arrivals import SECTIONS
 from zara_monitor.browser import Browser
 from zara_monitor.commands import Commands
 from zara_monitor.monitor import Monitor, notify_once
@@ -117,23 +118,27 @@ def run_monitor(args):
 
     if args.resume:
         state.data["halted"] = None
+        state.data.pop("new_halted", None)
         state.save()
 
     try:
         items, problems = wishlist.load(args.wishlist)
+        names = wishlist.read_new(args.wishlist)
     except wishlist.WishlistError as error:
         notify_once(notifier, state, "wishlist", f"⚠️ The monitor can't read the wishlist.\n{error}")
         print(f"::error::{' '.join(str(error).split())}")
         report_delivery(notifier, state)
         return
 
+    sections = [SECTIONS[name] for name in names if name in SECTIONS]
+    problems += [f"There is no New section '{name}'" for name in names if name not in SECTIONS]
     browser = Browser()
-    monitor = Monitor(items, browser, notifier, state)
+    monitor = Monitor(items, browser, notifier, state, sections=sections)
     if problems:
         monitor.notice("wishlist", "⚠️ Skipping invalid wishlist entries:\n" + "\n".join(problems))
     else:
         monitor.clear_notice("wishlist")
-    if not items:
+    if not items and not sections:
         print("The wishlist is empty, so there is nothing to monitor.")
         report_delivery(notifier, state)
         return
