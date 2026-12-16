@@ -33,6 +33,12 @@ class Monitor:
         wanted = {item.key for item in items}
         saved = state.data["items"]
         state.data["items"] = {key: value for key, value in saved.items() if key in wanted}
+        # So that an item which is removed and added again gets its warnings again
+        state.data["notices"] = {
+            name: text
+            for name, text in state.data["notices"].items()
+            if ":" not in name or name.partition(":")[2] in wanted
+        }
         state.save()
 
     @property
@@ -161,6 +167,7 @@ class Monitor:
 
     def handle_stock(self, item, product, colors):
         saved = self.state.data["items"][item.key]
+        saved["name"] = product.name  # for /list
         current, lines = {}, []
         for color in colors:
             for size, availability in color.sizes:

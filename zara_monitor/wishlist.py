@@ -34,6 +34,11 @@ class Item:
         return f"https://www.zara.com/gr/en/-p{self.code}.html{query}"
 
 
+def display_code(code):
+    """05536027 as Zara prints it: 5536/027."""
+    return f"{code[1:5] if code.startswith('0') else code[:5]}/{code[5:]}"
+
+
 def parse_reference(text):
     """Return (code, variant, color number) from a link or a product code."""
     text = text.strip()

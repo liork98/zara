@@ -14,9 +14,28 @@ GitHub's servers are asked to check Zara every 5 minutes. **Your computer can be
 
 ## Using it with Telegram
 
-Telegram is where you **receive** the alerts. The bot doesn't read messages, so sending it a
-link does nothing. Items are added with a [form on GitHub](#your-wishlist), which works from
-a phone.
+You add items by messaging the bot, and it messages you when they are back. Setup is steps
+1-4 below; after that everything happens in the chat.
+
+| Send | What happens |
+| --- | --- |
+| `<link> XS` | Adds that item and colour in size XS |
+| `/add <link> XS,S` | Adds it in two sizes |
+| `/add 5536/027/712 M` | Adds by code (712 is the colour) |
+| `/add 5536/027 M color Ecru` | Adds by code and colour name |
+| `/add 5536/027 any` | Any size, in any colour |
+| `/list` | Shows the wishlist, with a remove command to tap under each item |
+| `/remove 5536/027/712` | Removes the item |
+| `/remove 5536/027/712 M` | Removes only size M |
+| `/help` | Shows examples |
+
+- **Answers are not instant.** The bot reads messages each time the monitor runs. For an
+  immediate answer, use **Actions > Monitor > Run workflow**.
+- **It only obeys the chat in `TELEGRAM_CHAT_ID`.** In a group, every member can use it.
+- **In a group, always start with a command**, as bots don't see normal group messages. If
+  the group has other bots, write `/add@your_bot_username`.
+- **Give this project its own bot.** Two programs reading one bot steal each other's messages.
+- What you add is public, like the rest of the wishlist. Other message text is never saved.
 
 ### 1. Create the bot
 
@@ -38,6 +57,9 @@ Already have a bot? Send `/token` to see its token, or `/revoke` to replace one 
 
        https://api.telegram.org/bot<TOKEN>/getUpdates
 
+   If the result is empty, the monitor has already read your message: send a new one and
+   reload right away.
+
 2. Copy the number after `"chat":{"id":`. A group's ID is negative, so include the minus sign.
 
 The address contains your token, so don't share it or a screenshot of it.
@@ -53,7 +75,8 @@ In **Settings > Secrets and variables > Actions > New repository secret**, add:
 
 ### 5. Check that it works
 
-[Add an item](#your-wishlist). Within a few minutes you should receive:
+Send the bot a link and a size, like `/add <link> XS`. On the monitor's next run you
+should receive a ✅ and then:
 
     👀 Watching HIGH NECK KNIT JUMPER for size L
     Ecru / L: out of stock
@@ -81,6 +104,8 @@ Open the repository's **Actions** tab, then the latest **Monitor** run, then **C
 | `The wishlist is empty` | Nothing to send yet: add an item |
 
 ## Your wishlist
+
+The easiest way is [Telegram](#using-it-with-telegram). There are three others.
 
 **On GitHub (works from a phone browser):** Actions > Wishlist > Run workflow.
 

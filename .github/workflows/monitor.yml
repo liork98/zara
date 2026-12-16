@@ -17,7 +17,7 @@ on:
         default: false
 
 permissions:
-  contents: write # alert history is kept on the monitor-state branch
+  contents: write # to save the wishlist, and the history on the monitor-state branch
   actions: read # to report a failure only once
 
 concurrency:
@@ -49,6 +49,28 @@ jobs:
           fi
       - name: Install
         run: pip install --quiet -r requirements.txt
+      - name: Read Telegram commands
+        timeout-minutes: 2
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -u main.py receive
+      - name: Save the wishlist
+        run: |
+          git diff --quiet -- wishlist.yaml && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add wishlist.yaml
+          git commit --quiet -m "Update wishlist from Telegram"
+          # If this fails, the commands stay unhandled and the next run repeats them
+          git pull --quiet --rebase origin main
+          git push --quiet origin HEAD:main
+      - name: Reply on Telegram
+        timeout-minutes: 2
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -u main.py reply
       - name: Check Zara
         timeout-minutes: 8
         env:
