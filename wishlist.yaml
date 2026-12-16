@@ -1,1 +1,4 @@
-items: []
+items:
+- item: 1110/810/800
+  sizes:
+  - '42'
