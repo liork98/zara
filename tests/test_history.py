@@ -92,6 +92,14 @@ class HistoryTest(unittest.TestCase):
         self.assertEqual([e["count"] for e in self.history.data["events"]], [1])
         self.assertEqual(len(self.history.data["arrivals"]), 1)
 
+    def test_price_is_kept_per_size(self):
+        sizes = (("Single", "in_stock"), ("Emperor", "in_stock"))
+        color = zara.Color("1", "712", "Ecru", sizes, "", 5599, (3599, 5599))
+        seen = zara.Product("40045089", "1", "SHEET", (color,))
+        self.history.record_stock(ITEM, seen, seen.colors, "url")
+        shown = self.history.data["items"][ITEM.key]["colors"][0]["sizes"]
+        self.assertEqual([size["price"] for size in shown], [3599, 5599])
+
     def test_missing_photo_is_not_a_site_change(self):
         for media in (None, [], [{}], [{"extraInfo": None}], "text"):
             self.assertEqual(zara._image({"mainImgs": media}, "mainImgs"), "")

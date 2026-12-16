@@ -49,7 +49,8 @@ class Color:
     name: str
     sizes: tuple  # (size name, availability) pairs
     image: str = ""
-    price: object = None  # in cents, or None
+    price: object = None  # in cents, or None. The dearest size's, where they differ
+    size_prices: tuple = ()  # in the same order as sizes
 
 
 @dataclass(frozen=True)
@@ -120,12 +121,14 @@ def parse_page(page, code):
 def _parse_color(color):
     if not isinstance(color["sizes"], list):
         raise SiteChanged("the size list has a new format")
-    sizes = []
+    sizes, size_prices = [], []
     for size in color["sizes"]:
         name, availability = size["name"], size["availability"]
         if availability not in AVAILABLE | UNAVAILABLE:
             raise SiteChanged(f"unknown availability value {availability!r}")
         sizes.append((str(name), availability))
+        size_price = size.get("price")
+        size_prices.append(size_price if isinstance(size_price, int) else None)
     price = color.get("price")
     return Color(
         str(color["productId"]),
@@ -134,6 +137,7 @@ def _parse_color(color):
         tuple(sizes),
         _image(color, "mainImgs"),
         price if isinstance(price, int) else None,
+        tuple(size_prices),
     )
 
 

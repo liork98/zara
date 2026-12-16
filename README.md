@@ -182,6 +182,21 @@ the monitor is running, and on which days and hours restocks and new products ap
   those products and not all of Zara.
 - It's public, like the repository. GitHub can delay its data by about 5 minutes.
 
+## Planning an order under the tax-free limit
+
+The dashboard's **Plan your next order** adds up what you want to buy against Israel's
+exemption of $75 of goods, without shipping and without Greek VAT:
+
+    highest total with VAT, in € = $75 × 1.24 ÷ (dollars per euro × 1.01)
+
+- 1.24 removes the 24% Greek VAT. 1.01 is a margin for the exchange rate, which is fixed
+  only when the parcel clears customs. Your own cap (€84 by default) applies if it is lower.
+- The rate comes from the European Central Bank. Without a current rate it doesn't show green.
+- Tracked products follow Zara's current price for the chosen size. Others are typed in.
+- All values can be changed under **Limit settings**. The plan is saved only in that browser,
+  so it isn't public and doesn't sync between your phone and computer.
+- The VAT only comes off if the value declared to customs excludes it. It isn't tax advice.
+
 ## Messages
 
 | Message | Meaning |
@@ -224,4 +239,5 @@ To check more often on your own computer instead:
 
     python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
     .venv/bin/python -m unittest
+    node --test tests/budget.test.js    # the order planner's arithmetic
     .venv/bin/python main.py run --once --dry-run    # real site, no Telegram, no saved state

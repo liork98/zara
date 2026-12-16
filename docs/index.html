@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://static.zara.net data:; connect-src https://raw.githubusercontent.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://static.zara.net data:; connect-src https://raw.githubusercontent.com https://api.frankfurter.dev">
 <link rel="icon" href="data:,">
 <title>Zara Stock Watch</title>
 <style>
@@ -71,6 +71,28 @@ select { font: inherit; color: var(--ink); background: var(--surface); border: 1
 details { margin-top: 10px; color: var(--ink-2); }
 summary { cursor: pointer; font-size: 12px; }
 .scroll { overflow-x: auto; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 16px; }
+.planner { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 12px; align-items: start; }
+.stack { display: grid; gap: 12px; min-width: 0; }
+.hero { font-size: 48px; font-weight: 600; line-height: 1.15; }
+.meter { height: 12px; margin: 12px 0; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--level, var(--series)) 22%, var(--surface)); }
+.meter div { height: 100%; width: 0; background: var(--level, var(--series)); }
+.meter.warning { --level: var(--warning); }
+.meter.critical { --level: var(--critical); }
+.amounts { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0 0; }
+.amounts dt { color: var(--ink-2); }
+.amounts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 8px; }
+.fields label { display: grid; gap: 3px; min-width: 0; max-width: 100%; font-size: 12px; color: var(--ink-2); }
+.fields .wide { flex: 1 1 220px; }
+.fields select, .fields input { width: 100%; }
+input, button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 5px 8px; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+.line { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--grid); overflow-wrap: anywhere; }
+.line .photo { width: 44px; }
+.quantity { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.quantity button { padding: 1px 8px; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
 th { color: var(--ink-2); font-weight: 500; }
@@ -83,10 +105,73 @@ footer { margin-top: 28px; }
     <div><h1>Zara Stock Watch</h1><p class="sub">Zara Greece · times in Athens</p></div>
     <div class="status" id="status" role="status">Loading…</div>
   </header>
+  <nav>
+    <a href="#plan">Plan next order</a>
+    <a href="#tracked">Items you track</a>
+    <a href="#restocks">Restock days</a>
+  </nav>
   <div id="banners"></div>
   <div class="kpis" id="now"></div>
 
-  <h2>Items you track</h2>
+  <h2 id="plan">Plan your next order</h2>
+  <div class="planner">
+    <section class="panel" aria-live="polite">
+      <div class="sub" id="left-label">Left to spend</div>
+      <div class="hero" id="left">–</div>
+      <div class="meter" id="meter"><div></div></div>
+      <p class="status" id="verdict"></p>
+      <dl class="amounts" id="amounts"></dl>
+      <p class="small sub" id="rate-note" style="margin-top:10px"></p>
+      <details>
+        <summary>Limit settings</summary>
+        <div class="fields">
+          <label>Tax-free limit, $ before VAT <input id="set-usd" inputmode="decimal" size="8"></label>
+          <label>Greek VAT removed, % <input id="set-vat" inputmode="decimal" size="8"></label>
+          <label>Exchange-rate margin, % <input id="set-margin" inputmode="decimal" size="8"></label>
+          <label>My own cap, € (empty for none) <input id="set-cap" inputmode="decimal" size="8"></label>
+          <label>$ per €1 (empty for automatic) <input id="set-rate" inputmode="decimal" size="8"></label>
+          <button id="set-reset" type="button">Reset</button>
+        </div>
+      </details>
+      <details>
+        <summary>What this assumes</summary>
+        <ul class="small">
+          <li>Israel's exemption is $75 of goods per shipment, without shipping (checked December 2026). It changed several times in 2026.</li>
+          <li>Over the limit, 18% VAT is charged on the whole package, shipping included, not only on the excess.</li>
+          <li>The Greek VAT only comes off if the value declared to Israeli customs is without it. If your parcel is declared at the price you paid, set VAT to 0.</li>
+          <li>Parcels from one seller sent within 72 hours can count as one, so splitting an order may not help.</li>
+          <li>The exchange rate on the day the parcel clears customs decides. That's what the margin is for.</li>
+          <li>Check the prices in Zara's cart before paying. This is a planner, not tax advice.</li>
+        </ul>
+      </details>
+    </section>
+    <div class="stack">
+      <section class="panel">
+        <h3>In this order</h3>
+        <div id="plan-lines"></div>
+        <div class="fields">
+          <button id="plan-clear" type="button">Clear order</button>
+          <label>Already ordered from Zara in the last 72 hours, € <input id="plan-recent" inputmode="decimal" size="8"></label>
+        </div>
+      </section>
+      <section class="panel">
+        <h3>Add to the order</h3>
+        <form class="fields" id="add-known">
+          <label class="wide">Tracked or new product <select id="pick-product"></select></label>
+          <label>Size <select id="pick-size"></select></label>
+          <button id="pick-add">Add</button>
+        </form>
+        <form class="fields" id="add-manual">
+          <label class="wide">Anything else <input id="manual-name" maxlength="80" placeholder="Name" required></label>
+          <label>Price with VAT, € <input id="manual-price" inputmode="decimal" size="8" placeholder="29.95" required></label>
+          <button>Add</button>
+        </form>
+        <p class="small sub" style="margin-top:8px">Your order plan is saved only in this browser. It isn't published.</p>
+      </section>
+    </div>
+  </div>
+
+  <h2 id="tracked">Items you track</h2>
   <div class="items" id="items"></div>
   <div class="key small sub">
     <span><b class="icon good">✓</b> in stock</span>
@@ -100,7 +185,7 @@ footer { margin-top: 28px; }
   <p class="sub" id="sections"></p>
   <div class="arrivals" id="arrivals"></div>
 
-  <h2>When does Zara restock?</h2>
+  <h2 id="restocks">When does Zara restock?</h2>
   <div class="filters">
     <label>Period
       <select id="period">
@@ -127,6 +212,47 @@ footer { margin-top: 28px; }
 
   <footer class="small sub" id="footer"></footer>
 </main>
+
+<script id="budget">
+"use strict";
+// Money is in whole euro cents. Kept apart from the page so that it can be tested
+const Budget = (() => {
+  const DEFAULTS = Object.freeze({ usd: 75, vat: 24, margin: 1, cap: 84, rate: null });
+
+  // "29,95", "€29.95" and "29.95" are all 29.95. Anything unclear is null, never a guess
+  function number(text) {
+    const clean = String(text).trim().replace(/^€\s*|\s*€$/g, "").replace(",", ".");
+    return /^\d+(\.\d{1,2})?$/.test(clean) ? Number(clean) : null;
+  }
+  function cents(text) {
+    const value = number(text);
+    return value === null ? null : Math.round(value * 100);
+  }
+
+  function evaluate({ settings, rate, goods, recent }) {
+    const used = goods + recent;
+    const vat = 1 + settings.vat / 100;
+    const cap = settings.cap === null ? null : Math.round(settings.cap * 100);
+    if (!rate) return { status: "unknown", used, cap };
+    // Rounded down, so a fraction of a cent can't put the order over
+    const exempt = Math.floor((settings.usd * vat * 100) / rate + 1e-7);
+    const safe = Math.floor((settings.usd * vat * 100) / (rate * (1 + settings.margin / 100)) + 1e-7);
+    const limit = cap === null ? safe : Math.min(safe, cap);
+    let status = "ok";
+    if (used > exempt) status = "over";
+    else if (used > safe) status = "margin";
+    else if (used > limit) status = "cap";
+    return { status, used, cap, exempt, safe, limit, left: limit - used, usd: (used / 100 / vat) * rate };
+  }
+
+  // The cheapest single piece whose removal brings the order back under
+  function toRemove(lines, excess) {
+    return lines.filter((line) => line.price >= excess).sort((a, b) => a.price - b.price)[0] || null;
+  }
+
+  return { DEFAULTS, number, cents, evaluate, toRemove };
+})();
+</script>
 
 <script>
 "use strict";
@@ -256,7 +382,7 @@ function renderItems() {
     const colors = item.colors || [];
     const name = item.name || `Product ${item.code}`;
     const facts = [];
-    if (colors.length) facts.push(money(colors[0].price));
+    if (colors.length) facts.push(priceRange(colors));
     if (item.released) {
       const date = new Date(item.released);
       if (!isNaN(date)) facts.push(`on Zara since ${date.toLocaleDateString("en-GB", { timeZone: ZONE, day: "numeric", month: "short", year: "numeric" })}`);
@@ -471,7 +597,341 @@ function render() {
   renderItems();
   renderArrivals();
   renderStatistics();
+  renderPlanner();
   $("footer").textContent = `History recorded since ${when(saved.started)}. Data can lag by about 5 minutes.`;
+}
+
+function priceRange(colors) {
+  const prices = colors.flatMap((color) => color.sizes.map((size) => size.price || color.price))
+    .filter((price) => typeof price === "number");
+  if (!prices.length) return "";
+  const low = Math.min(...prices), high = Math.max(...prices);
+  return low === high ? money(low) : `${money(low)} to ${money(high)}`;
+}
+
+// ---- Order planner. Private: it only lives in this browser's storage.
+
+const RATE_URL = "https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD";
+const RATE_STALE_AFTER = 6 * 86400;  // the ECB skips weekends and holidays
+const RECENT_WINDOW = 72 * 3600;
+const PLAN_KEY = "zara-order-plan", RATE_KEY = "zara-rate";
+const MAX_QUANTITY = 20;
+const SETTING_INPUTS = { usd: "set-usd", vat: "set-vat", margin: "set-margin", cap: "set-cap", rate: "set-rate" };
+let storageWorks = true;
+let plan = readPlan(), market = readStored(RATE_KEY);
+
+function readStored(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+function store(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    storageWorks = false;
+  }
+}
+function readPlan() {
+  const stored = readStored(PLAN_KEY) || {};
+  const settings = { ...Budget.DEFAULTS };
+  for (const [name, value] of Object.entries(stored.settings || {})) {
+    const empty = value === null && (name === "cap" || name === "rate");
+    if (name in settings && (empty || (Number.isFinite(value) && value >= 0))) settings[name] = value;
+  }
+  const lines = (Array.isArray(stored.lines) ? stored.lines : []).filter((line) =>
+    line && Number.isSafeInteger(line.price) && line.price > 0
+    && Number.isSafeInteger(line.quantity) && line.quantity > 0 && line.quantity <= MAX_QUANTITY);
+  const recent = stored.recent && Number.isSafeInteger(stored.recent.cents) ? stored.recent : null;
+  return { lines, settings, recent };
+}
+
+function knownProducts() {
+  if (!saved) return [];
+  const products = [];
+  for (const [key, item] of Object.entries(saved.items)) {
+    for (const color of item.colors || []) {
+      const sizes = new Map();
+      for (const size of color.sizes) {
+        const price = size.price || color.price;
+        if (typeof price !== "number") continue;
+        const known = sizes.get(size.name);
+        // Zara can list a size name twice: assume the dearer one
+        if (!known || price > known.price) sizes.set(size.name, { ...size, price });
+      }
+      if (!sizes.size) continue;
+      products.push({
+        id: `item:${key}:${color.id || color.name}`, group: "Tracked", sizes: [...sizes.values()],
+        name: `${item.name}, ${color.name}`, url: item.url, image: color.image, missing: isMissing(key),
+      });
+    }
+  }
+  const seen = new Set();
+  for (const product of saved.arrivals) {
+    if (typeof product.price !== "number" || seen.has(product.url)) continue;
+    seen.add(product.url);
+    products.push({
+      id: `new:${product.url}`, group: "New", sizes: [{ name: "", price: product.price }],
+      name: product.name, url: product.url, image: product.image,
+    });
+  }
+  return products;
+}
+
+// A tracked product's line follows Zara's current price and stock
+function currentLines() {
+  const products = new Map(knownProducts().map((product) => [product.id, product]));
+  return plan.lines.map((line) => {
+    const product = products.get(line.id);
+    const size = product && product.sizes.find((candidate) => candidate.name === line.size);
+    if (!size) return { ...line, note: line.id ? "saved price, check it on Zara" : "price you entered" };
+    const notes = [];
+    if (size.price !== line.price) notes.push(`price was ${money(line.price)} when added`);
+    if (product.missing) notes.push("not found on Zara right now");
+    else if (size.state && size.state !== "in_stock") notes.push((STATES[size.state] || ["", size.state])[1]);
+    return { ...line, price: size.price, note: notes.join(", ") };
+  });
+}
+
+function budgetNow() {
+  const lines = currentLines();
+  const manual = plan.settings.rate;
+  const rate = manual || (market && market.usd > 0 ? market.usd : null);
+  const recent = plan.recent && nowSeconds() - plan.recent.at < RECENT_WINDOW ? plan.recent.cents : 0;
+  const goods = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const stale = !manual && rate !== null && !(nowSeconds() - Date.parse(market.date) / 1000 < RATE_STALE_AFTER);
+  return { lines, rate, recent, goods, stale, ...Budget.evaluate({ settings: plan.settings, rate, goods, recent }) };
+}
+
+function renderVerdict(budget) {
+  const { status, left, rate, recent, goods, stale, lines } = budget;
+  const { usd, vat, margin, rate: manual } = plan.settings;
+  const over = status !== "unknown" && left < 0;
+  $("left-label").textContent = over ? "Over by" : "Left to spend, VAT included";
+  $("left").textContent = status === "unknown" ? "–" : money(Math.abs(left));
+
+  let [kind, icon] = ["good", "✓"];
+  let text = goods || recent ? "Within the limit." : `You can spend up to ${money(budget.limit)} on products.`;
+  if (status === "unknown") {
+    [kind, icon, text] = ["warning", "!", "No exchange rate, so I can't confirm this order is under the limit. Enter one in Limit settings."];
+  } else if (status === "over") {
+    [kind, icon, text] = ["critical", "✕", `Don't order this: it's over $${usd} before VAT, so Israeli VAT would apply to the whole package.`];
+  } else if (status === "margin") {
+    [kind, icon, text] = ["critical", "✕", `Too close: it's inside the ${margin}% margin, and a small rate change would put it over $${usd}.`];
+  } else if (status === "cap") {
+    [kind, icon, text] = ["warning", "!", `Over your own ${money(budget.cap)} cap, though still under the $${usd} exemption.`];
+  } else if (stale) {
+    [kind, icon, text] = ["warning", "!", "The exchange rate is out of date, so check it before ordering."];
+  }
+  if (over) {
+    const piece = Budget.toRemove(lines, -left);
+    if (piece) text += ` Removing one ${piece.name} (${money(piece.price)}) fixes it.`;
+  }
+  $("verdict").replaceChildren(el("span", { className: `icon ${kind}` }, icon), el("span", {}, text));
+
+  const meter = $("meter");
+  const used = status === "unknown" ? 0 : budget.limit ? (budget.used / budget.limit) * 100 : 100;
+  meter.className = `meter${kind === "good" ? "" : ` ${kind}`}`;
+  meter.firstElementChild.style.width = `${Math.min(100, used)}%`;
+  meter.setAttribute("role", "img");
+  meter.setAttribute("aria-label", `${Math.round(used)}% of the limit used`);
+
+  const rows = [["Products, VAT included", money(goods)]];
+  if (recent) rows.push(["Ordered in the last 72 hours", money(recent)]);
+  if (status !== "unknown") {
+    rows.push(
+      [`Value without ${vat}% VAT`, `$${budget.usd.toFixed(2)} of $${usd}`],
+      [`$${usd} before VAT equals`, `${money(budget.exempt)} with VAT`],
+      [`With the ${margin}% safety margin`, money(budget.safe)]);
+    if (budget.cap !== null) rows.push(["Your own cap", money(budget.cap)]);
+    rows.push(["Limit used (the lowest)", money(budget.limit)]);
+  }
+  rows.push(["Shipping", "not counted"]);
+  $("amounts").replaceChildren(...rows.flatMap(([label, value]) => [el("dt", {}, label), el("dd", {}, value)]));
+
+  const source = !rate ? "" : manual ? `€1 = $${rate} (the rate you entered).`
+    : `€1 = $${rate} (European Central Bank, ${market.date}). Israeli customs' rate can differ slightly.`;
+  $("rate-note").textContent = source + (storageWorks ? "" : " This browser can't save, so the plan will be lost when you close the page.");
+}
+
+function renderLines({ lines }) {
+  const rows = lines.map((line, index) => {
+    const change = (text, label, step) => {
+      const button = el("button", { type: "button", disabled: step > 0 && line.quantity >= MAX_QUANTITY }, text);
+      button.setAttribute("aria-label", `${label}: ${line.name}`);
+      button.onclick = () => {
+        plan.lines[index].quantity += step;
+        if (plan.lines[index].quantity < 1) plan.lines.splice(index, 1);
+        planChanged();
+      };
+      return button;
+    };
+    return el("div", { className: "line" },
+      photo(line.image, line.name),
+      el("div", {},
+        zaraLink(line.url, {}, line.name),
+        line.size ? el("div", { className: "small sub" }, `Size ${line.size}`) : null,
+        line.note ? el("div", { className: "small sub" }, line.note) : null,
+        el("div", { className: "quantity" }, change("−", "One less", -1), String(line.quantity),
+          change("+", "One more", 1), change("Remove", "Remove", -line.quantity))),
+      el("div", {}, money(line.price * line.quantity)));
+  });
+  $("plan-lines").replaceChildren(...(rows.length ? rows
+    : [el("p", { className: "sub small", style: "margin:8px 0" }, "Nothing here yet.")]));
+  $("plan-clear").disabled = !rows.length;
+}
+
+function fitNote(price, budget) {
+  if (budget.status === "unknown") return "";
+  return price <= budget.left ? ", fits" : ", over the limit";
+}
+
+function renderPicker(budget) {
+  const select = $("pick-product"), chosen = select.value, products = knownProducts();
+  const groups = ["Tracked", "New"].map((group) => {
+    const options = products.filter((product) => product.group === group).map((product) => {
+      const prices = product.sizes.map((size) => size.price);
+      const low = Math.min(...prices), high = Math.max(...prices);
+      const price = low === high ? money(low) : `from ${money(low)}`;
+      return el("option", { value: product.id }, `${product.name}: ${price}${fitNote(low, budget)}`);
+    });
+    return options.length ? el("optgroup", { label: group }, ...options) : null;
+  }).filter(Boolean);
+  select.replaceChildren(...(groups.length ? groups : [el("option", { value: "" }, "No products with a price yet")]));
+  if (products.some((product) => product.id === chosen)) select.value = chosen;
+  renderSizes(budget);
+}
+
+function renderSizes(budget) {
+  const product = knownProducts().find((candidate) => candidate.id === $("pick-product").value);
+  const select = $("pick-size");
+  // The size you watch is the likely one. Keep a manual choice only for the same product
+  const previous = select.dataset.product === (product && product.id) ? select.value : null;
+  select.dataset.product = product ? product.id : "";
+  $("pick-add").disabled = !product;
+  if (!product) return select.replaceChildren();
+  select.replaceChildren(...product.sizes.map((size) => {
+    const stock = size.state && size.state !== "in_stock" ? `, ${(STATES[size.state] || ["", size.state])[1]}` : "";
+    return el("option", { value: size.name }, `${size.name || "Any"}: ${money(size.price)}${stock}${fitNote(size.price, budget)}`);
+  }));
+  const buyable = (size) => size.state === "in_stock" || size.state === "low_on_stock";
+  const usual = product.sizes.find((size) => size.watched && buyable(size))
+    || product.sizes.find((size) => size.watched) || product.sizes.find(buyable) || product.sizes[0];
+  select.value = product.sizes.some((size) => size.name === previous) ? previous : usual.name;
+}
+
+function renderPlanner() {
+  const budget = budgetNow();
+  renderVerdict(budget);
+  renderLines(budget);
+  renderPicker(budget);
+}
+
+function planChanged() {
+  store(PLAN_KEY, plan);
+  renderPlanner();
+}
+
+function addLine(line) {
+  const same = plan.lines.find((existing) =>
+    existing.id === line.id && existing.size === line.size && existing.name === line.name && existing.price === line.price);
+  if (same) same.quantity = Math.min(MAX_QUANTITY, same.quantity + 1);
+  else plan.lines.push({ ...line, quantity: 1 });
+  planChanged();
+}
+
+function fillPlannerFields() {
+  for (const [name, id] of Object.entries(SETTING_INPUTS)) $(id).value = plan.settings[name] ?? "";
+  const recent = plan.recent && nowSeconds() - plan.recent.at < RECENT_WINDOW ? plan.recent.cents : 0;
+  $("plan-recent").value = recent ? (recent / 100).toFixed(2) : "";
+}
+
+function invalid(input, message) {
+  input.setCustomValidity(message);
+  input.reportValidity();
+}
+
+function setUpPlanner() {
+  for (const [name, id] of Object.entries(SETTING_INPUTS)) {
+    const input = $(id);
+    input.oninput = () => input.setCustomValidity("");
+    input.onchange = () => {
+      const text = input.value.trim(), optional = name === "cap" || name === "rate";
+      // Exchange rates have more decimals than prices
+      const value = text === "" && optional ? null
+        : name === "rate" ? (/^[0-3][.,]\d{1,6}$|^[1-3]$/.test(text) ? Number(text.replace(",", ".")) : NaN)
+          : Budget.number(text) ?? NaN;
+      const tooSmall = (name === "usd" || name === "cap" || name === "rate") && value === 0;
+      const tooLarge = ((name === "vat" || name === "margin") && value > 50)
+        || (name === "rate" && value !== null && (value < 0.5 || value >= 3));  // a typo here would hide an overspend
+      if (Number.isNaN(value) || tooSmall || tooLarge) return invalid(input, "That doesn't look like a valid value");
+      plan.settings[name] = value;
+      planChanged();
+    };
+  }
+  $("set-reset").onclick = () => {
+    plan.settings = { ...Budget.DEFAULTS };
+    for (const id of Object.values(SETTING_INPUTS)) $(id).setCustomValidity("");
+    fillPlannerFields();
+    planChanged();
+  };
+
+  const recent = $("plan-recent");
+  recent.oninput = () => recent.setCustomValidity("");
+  recent.onchange = () => {
+    const value = recent.value.trim() ? Budget.cents(recent.value) : 0;
+    if (value === null) return invalid(recent, "Use a price like 29.95");
+    plan.recent = value ? { cents: value, at: nowSeconds() } : null;
+    planChanged();
+  };
+
+  $("plan-clear").onclick = () => {
+    if (!confirm("Remove everything from the planned order?")) return;
+    plan.lines = [];
+    planChanged();
+  };
+  $("pick-product").onchange = () => renderSizes(budgetNow());
+  $("add-known").onsubmit = (event) => {
+    event.preventDefault();
+    const product = knownProducts().find((candidate) => candidate.id === $("pick-product").value);
+    const size = product && product.sizes.find((candidate) => candidate.name === $("pick-size").value);
+    if (!size) return;
+    addLine({ id: product.id, name: product.name, url: product.url, image: product.image, size: size.name, price: size.price });
+  };
+  const price = $("manual-price");
+  price.oninput = () => price.setCustomValidity("");
+  $("add-manual").onsubmit = (event) => {
+    event.preventDefault();
+    const value = Budget.cents(price.value);
+    if (!value) return invalid(price, "Use a price like 29.95");
+    addLine({ id: "", name: $("manual-name").value.trim() || "Item", size: "", price: value });
+    event.target.reset();
+  };
+
+  addEventListener("storage", (event) => {  // another tab changed the plan
+    if (event.key !== PLAN_KEY) return;
+    plan = readPlan();
+    fillPlannerFields();
+    renderPlanner();
+  });
+  fillPlannerFields();
+  renderPlanner();
+}
+
+async function loadRate() {
+  try {
+    const response = await fetch(RATE_URL);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const { date, rates } = await response.json();
+    if (!(rates.USD > 0.5 && rates.USD < 3) || !Number.isFinite(Date.parse(date))) throw new Error("Unexpected rate");
+    market = { date, usd: rates.USD };
+    store(RATE_KEY, market);
+  } catch (error) {
+    console.warn("No fresh exchange rate", error);  // the last saved one is used, and flagged when old
+  }
+  renderPlanner();
 }
 
 async function getJson(name) {
@@ -494,6 +954,7 @@ async function load() {
   }
 }
 
+setUpPlanner();
 $("period").addEventListener("change", () => saved && renderStatistics());
 $("scope").addEventListener("change", () => saved && renderStatistics());
 let lastWidth = innerWidth;
@@ -503,8 +964,9 @@ addEventListener("resize", () => {
     renderStatistics();
   }
 });
-setInterval(load, 5 * 60 * 1000);
+setInterval(() => { load(); loadRate(); }, 5 * 60 * 1000);
 load();
+loadRate();
 </script>
 </body>
 </html>

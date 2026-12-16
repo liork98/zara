@@ -97,8 +97,10 @@ class History:
                         watched=any(zara.size_matches(wanted, size) for wanted in item.sizes),
                     )
             self.data["stock"][color.product_id] = {"at": now, "sizes": sizes}
+            prices = color.size_prices or (None,) * len(color.sizes)
             shown.append(
                 {
+                    "id": color.product_id,
                     "name": color.name,
                     "image": color.image,
                     "price": color.price,
@@ -106,9 +108,10 @@ class History:
                         {
                             "name": name,
                             "state": state,
+                            "price": price or color.price,  # can differ by size, as in bedding
                             "watched": any(zara.size_matches(wanted, name) for wanted in item.sizes),
                         }
-                        for name, state in color.sizes
+                        for (name, state), price in zip(color.sizes, prices)
                     ],
                 }
             )
