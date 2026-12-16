@@ -119,7 +119,8 @@ def select_colors(product, item):
         wanted = normalize(item.color)
         colors = [c for c in colors if wanted in (normalize(c.number), normalize(c.name))]
     if not colors:
-        offered = ", ".join(f"{c.name} ({c.number})" for c in product.colors)
+        # Sorted, because a changed text would be sent as a new warning
+        offered = ", ".join(sorted(f"{c.name} ({c.number})" for c in product.colors))
         raise NotFound(f"That colour is not listed. Colours right now: {offered}")
     return colors
 

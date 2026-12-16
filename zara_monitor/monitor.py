@@ -4,14 +4,22 @@ from . import zara
 from .wishlist import normalize
 
 SITE_CHANGE_CONFIRMATIONS = 3
-# Cloud runs are an hour apart and each gets a new IP, so one failure means little
-FAILURES_BEFORE_WARNING = 3
-BLOCKS_BEFORE_WARNING = 3
+# Cloud runs are minutes apart and each gets a new IP, so a few failures mean little
+FAILURES_BEFORE_WARNING = 6
+BLOCKS_BEFORE_WARNING = 6
+BLOCKS_BEFORE_BACKOFF = 3
 MAX_BACKOFF = 3600
 
 
 def log(message):
     print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}", flush=True)
+
+
+def notify_once(notifier, state, name, text):
+    notices = state.data["notices"]
+    if notices.get(name) != text and notifier.send(text):
+        notices[name] = text
+        state.save()
 
 
 class Monitor:
@@ -37,10 +45,7 @@ class Monitor:
 
     def notice(self, name, text):
         """Send a message once, until clear_notice(name)."""
-        notices = self.state.data["notices"]
-        if notices.get(name) != text and self.notifier.send(text):
-            notices[name] = text
-            self.state.save()
+        notify_once(self.notifier, self.state, name, text)
 
     def clear_notice(self, name):
         if self.state.data["notices"].pop(name, None) is None:
@@ -68,6 +73,10 @@ class Monitor:
             self.sleep(delay)
 
     def check_all(self):
+        # Kept in the state, because in the cloud every check is a new process
+        if self.blocked_rounds and time.time() < self.state.data.get("retry_at", 0):
+            log("Zara blocked recent checks, waiting before trying again")
+            return
         for index, item in enumerate(self.items):
             if index:
                 self.sleep(3)
@@ -75,6 +84,10 @@ class Monitor:
                 self.check(item)
             except zara.Blocked as error:
                 self.state.data["blocked_rounds"] = self.blocked_rounds + 1
+                extra = self.blocked_rounds - BLOCKS_BEFORE_BACKOFF
+                if extra >= 0:
+                    wait = min(MAX_BACKOFF, 600 * 2 ** min(extra, 3))
+                    self.state.data["retry_at"] = time.time() + wait
                 self.state.save()
                 log(f"{item.code}: {error}")
                 if self.blocked_rounds >= BLOCKS_BEFORE_WARNING:
@@ -117,6 +130,7 @@ class Monitor:
 
     def mark_working(self, item):
         self.state.data["blocked_rounds"] = 0
+        self.state.data.pop("retry_at", None)
         self.state.data["items"].setdefault(item.key, {})["failures"] = 0
         self.clear_notice(f"failing:{item.key}")
         if self.clear_notice("blocked"):

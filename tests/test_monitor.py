@@ -183,12 +183,20 @@ class MonitorTest(unittest.TestCase):
             page(status=429, payload=None),
             page(title="Access Denied", payload=None),
             page(payload=None, challenge=True),
-        ):
+        ) * 2:
+            self.monitor.state.data["retry_at"] = 0  # the wait is over
             self.check(blocked)
             self.watch(Item(CODE, ("XS",), color="717"))  # each cloud run is a new process
         self.assertEqual(len(self.telegram.sent), 1)
         self.assertFalse(self.monitor.halted)
+        self.monitor.state.data["retry_at"] = 0
         self.assertIn("reachable again", self.check(page({}))[0])
+
+    def test_repeated_blocks_skip_later_runs(self):
+        for _ in range(5):
+            self.check(page(status=403, payload=None))
+            self.watch(Item(CODE, ("XS",), color="717"))
+        self.assertEqual(self.browser.fetches, 3)
 
     def test_single_block_is_silent(self):
         self.assertEqual(self.check(page(status=403, payload=None)), [])
@@ -199,10 +207,10 @@ class MonitorTest(unittest.TestCase):
         self.monitor.run(300, duration=1000)
         self.assertEqual(self.sleeps[0], 600)
 
-    def test_outages_warn_after_three_failures(self):
+    def test_outages_warn_after_six_failures(self):
         outage = page(status=503, payload=None)
         sent = [len(self.check(outage)) for _ in range(7)]
-        self.assertEqual(sent, [0, 0, 1, 0, 0, 0, 0])
+        self.assertEqual(sent, [0, 0, 0, 0, 0, 1, 0])
         self.assertFalse(self.monitor.halted)
 
     def test_temporary_problems_are_not_site_changes(self):
@@ -333,6 +341,42 @@ class InfrastructureTest(unittest.TestCase):
             self.assertFalse(telegram.send("hello"))
         self.assertTrue(telegram.failed)
         self.assertNotIn("SECRET", str(printed.call_args_list))
+
+    def test_public_log_hides_new_chat_id(self):
+        response = mock.Mock(ok=False, status_code=400, text='{"migrate_to_chat_id": -100999}')
+        response.json.return_value = {
+            "description": "group chat was upgraded to a supergroup chat",
+            "parameters": {"migrate_to_chat_id": -100999},
+        }
+        with mock.patch("requests.post", return_value=response), mock.patch("builtins.print") as printed:
+            Telegram("token", "1").send("hello")
+        self.assertIn("upgraded", str(printed.call_args_list))
+        self.assertNotIn("100999", str(printed.call_args_list))
+
+    def test_broken_telegram_fails_once_a_day(self):
+        notifier, state = mock.Mock(failed=True, delivered=False), State()
+        with self.assertRaises(SystemExit):
+            main.report_delivery(notifier, state)
+        with mock.patch("builtins.print"):
+            main.report_delivery(notifier, state)
+        state.data["telegram_failed_at"] -= main.FAIL_AGAIN_AFTER + 1
+        with self.assertRaises(SystemExit):
+            main.report_delivery(notifier, state)
+
+    def test_broken_wishlist_notifies_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "wishlist.yaml"
+            path.write_text("items: [")
+            args, telegram = main.parse_args(["--wishlist", str(path), "run", "--once"]), FakeTelegram()
+            telegram.failed = telegram.delivered = False
+            state = State()
+            secrets = {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"}
+            with mock.patch.dict("os.environ", secrets), mock.patch("builtins.print"), mock.patch(
+                "main.Telegram", return_value=telegram
+            ), mock.patch("main.State", return_value=state):
+                main.run_monitor(args)
+                main.run_monitor(args)
+            self.assertEqual(len(telegram.sent), 1)
 
     def test_cached_page_is_reloaded(self):
         browser = Browser()

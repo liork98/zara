@@ -5,19 +5,80 @@ when **your size** can be bought again.
 
 ## How it runs
 
-GitHub's servers check Zara every hour. **Your computer can be off.**
+GitHub's servers are asked to check Zara every 5 minutes. **Your computer can be off.**
 
 - Each run opens normal Chrome on a virtual screen, as Zara refuses headless Chrome.
 - What was already seen and sent is saved on the `monitor-state` branch. Don't delete it.
-- GitHub can start scheduled runs late, and occasionally skips one under heavy load.
-- Something that restocks and sells out between two checks will be missed.
+- 5 minutes is GitHub's minimum, not a promise: scheduled runs often start late and some are
+  skipped. Something that restocks and sells out between two checks will be missed.
 
-## Setup (once)
+## Using it with Telegram
 
-1. In **Settings > Secrets and variables > Actions**, add these repository secrets:
-   - `TELEGRAM_BOT_TOKEN`: from @BotFather
-   - `TELEGRAM_CHAT_ID`: a group's ID is negative. The bot must be a member of the group.
-2. Add your first item (below). Telegram confirms it once it has been checked.
+Telegram is where you **receive** the alerts. The bot doesn't read messages, so sending it a
+link does nothing. Items are added with a [form on GitHub](#your-wishlist), which works from
+a phone.
+
+### 1. Create the bot
+
+1. In Telegram, open [@BotFather](https://t.me/BotFather) and send `/newbot`.
+2. Choose a name, then a username ending in `bot`.
+3. Copy the token it gives you. Treat it as a password: never put it in a file in this repository.
+
+Already have a bot? Send `/token` to see its token, or `/revoke` to replace one that leaked.
+
+### 2. Choose where the alerts arrive
+
+- **Only you:** open your bot and press **Start**.
+- **A group:** add the bot to the group, then send `/start@your_bot_username` there.
+  Everyone in the group gets the alerts.
+
+### 3. Find the chat ID
+
+1. Right after step 2, open this in a browser, with your token in place of `<TOKEN>`:
+
+       https://api.telegram.org/bot<TOKEN>/getUpdates
+
+2. Copy the number after `"chat":{"id":`. A group's ID is negative, so include the minus sign.
+
+The address contains your token, so don't share it or a screenshot of it.
+
+### 4. Give both values to GitHub
+
+In **Settings > Secrets and variables > Actions > New repository secret**, add:
+
+| Name | Value |
+| --- | --- |
+| `TELEGRAM_BOT_TOKEN` | the token from step 1 |
+| `TELEGRAM_CHAT_ID` | the number from step 3 |
+
+### 5. Check that it works
+
+[Add an item](#your-wishlist). Within a few minutes you should receive:
+
+    👀 Watching HIGH NECK KNIT JUMPER for size L
+    Ecru / L: out of stock
+    https://www.zara.com/gr/en/-p05536027.html?v1=620348433
+
+When that size returns, you receive this. Tap the link to buy:
+
+    🛍️ BACK IN STOCK: HIGH NECK KNIT JUMPER
+    Ecru, size L
+    https://www.zara.com/gr/en/-p05536027.html?v1=620348433
+
+Turn on notifications for that chat, and don't mute it, to get them as a push.
+
+### If no message arrives
+
+Open the repository's **Actions** tab, then the latest **Monitor** run, then **Check Zara**.
+
+| The log says | What to do |
+| --- | --- |
+| `Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID` | A secret is missing or misnamed |
+| `Unauthorized` or `Not Found` | The token is wrong or was revoked |
+| `chat not found` | The chat ID is wrong, or you haven't pressed Start |
+| `bot was kicked` | Add the bot to the group again |
+| `upgraded to a supergroup` | The group's ID changed. Repeat steps 3 and 4 |
+| `The wishlist is empty` | Nothing to send yet: add an item |
 
 ## Your wishlist
 
@@ -62,8 +123,8 @@ Good to know:
 | 🛍️ BACK IN STOCK | Your size became available. Sent once per restock |
 | 🛍️ Available now | It was already available when you added it |
 | ⚠️ Can't find | Not on Zara Greece, or not in that colour. Keeps looking |
-| ⚠️ Refusing / failing | Three checks in a row hit a block or an outage. Keeps retrying |
-| ⚠️ Run failed | The workflow broke. The link opens its log |
+| ⚠️ Refusing / failing | Six checks in a row hit a block or an outage. Keeps retrying, less often if blocked |
+| ⚠️ Run failed | The workflow broke. Sent once per series of failures. The link opens its log |
 | 🛑 Website changed | Confirmed three times. **All monitoring stops** |
 
 After a 🛑, fix `zara_monitor/zara.py`, push, then run **Actions > Monitor > Run workflow**
@@ -71,20 +132,24 @@ with **resume** checked.
 
 ## Settings
 
-The schedule is the `cron` line in `.github/workflows/monitor.yml`. A private repository gets
-2,000 free minutes a month, shared with your other private repositories, and every run is
-rounded up to whole minutes:
-
-| Check every | Up to about 4 items | Up to about 14 items |
-| --- | --- | --- |
-| 60 minutes (default) | 750 min/month | 1,500 min/month |
-| 30 minutes | 1,500 min/month | 3,000 (over the limit) |
-| 15 minutes | 3,000 (over the limit) | 6,000 (over the limit) |
-
-To check every few minutes on your own computer instead:
+The schedule is the `cron` line in `.github/workflows/monitor.yml` (5 minutes is the minimum).
+To check more often on your own computer instead:
 
     export TELEGRAM_BOT_TOKEN=... TELEGRAM_CHAT_ID=...
     .venv/bin/python main.py run --interval 120
+
+## Because this repository is public
+
+- Anyone can read the code, the wishlist, the alert history and the Actions logs. The two
+  secrets stay hidden. Only people with write access can change the wishlist.
+- **Never attach a self-hosted runner**: strangers could run code on that computer.
+- GitHub turns off schedules in public repositories after 60 days without activity. If alerts
+  go quiet, open **Actions > Monitor** and click **Enable workflow**.
+- GitHub's [Actions terms](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions)
+  are written for building and testing software and forbid disproportionate load, so GitHub
+  could restrict a monitor like this. That is why each check is a short run and not an endless job.
+- If you make it private again, change the cron to hourly (`17 * * * *`), or the free
+  minutes will run out within days.
 
 ## Development
 

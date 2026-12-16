@@ -1,10 +1,11 @@
 name: Monitor
 
-# Runs on GitHub's servers. Hourly keeps a private repository inside the 2,000 free
-# minutes a month: every run is billed as at least one whole minute.
+# Runs on GitHub's servers, which are free for public repositories.
+# Never attach a self-hosted runner to this repository while it is public.
 on:
   schedule:
-    - cron: "17 * * * *"
+    # Every 5 minutes, GitHub's minimum, avoiding the busy start of the hour
+    - cron: "2-59/5 * * * *"
   push:
     branches: [main]
     paths: ["wishlist.yaml", "zara_monitor/**", "main.py", ".github/workflows/monitor.yml"]
@@ -17,6 +18,7 @@ on:
 
 permissions:
   contents: write # alert history is kept on the monitor-state branch
+  actions: read # to report a failure only once
 
 concurrency:
   group: zara-cloud-monitor
@@ -79,9 +81,13 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ] || exit 0
+          previous=$(gh run list --workflow monitor.yml --status completed --limit 1 \
+            --json conclusion --jq '.[0].conclusion' || true)
+          [ "$previous" != "failure" ] || exit 0 # already reported
           curl -sS -o /dev/null --max-time 20 \
             --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
             --data-urlencode "text=⚠️ The Zara monitor run failed, so stock may not have been checked. $RUN_URL" \

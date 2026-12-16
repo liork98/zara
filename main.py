@@ -2,16 +2,18 @@ import argparse
 import os
 import signal
 import sys
+import time
 from pathlib import Path
 
 from zara_monitor import wishlist
 from zara_monitor.browser import Browser
-from zara_monitor.monitor import Monitor
+from zara_monitor.monitor import Monitor, notify_once
 from zara_monitor.state import State
 from zara_monitor.telegram import Console, Telegram
 
 ROOT = Path(__file__).resolve().parent
 MIN_INTERVAL = 30
+FAIL_AGAIN_AFTER = 24 * 3600
 
 
 def parse_args(argv=None):
@@ -62,8 +64,10 @@ def run_monitor(args):
     try:
         items, problems = wishlist.load(args.wishlist)
     except wishlist.WishlistError as error:
-        notifier.send(f"⚠️ The monitor can't read the wishlist.\n{error}")
-        raise
+        notify_once(notifier, state, "wishlist", f"⚠️ The monitor can't read the wishlist.\n{error}")
+        print(f"::error::{' '.join(str(error).split())}")
+        report_delivery(notifier, state)
+        return
 
     browser = Browser()
     monitor = Monitor(items, browser, notifier, state)
@@ -73,6 +77,7 @@ def run_monitor(args):
         monitor.clear_notice("wishlist")
     if not items:
         print("The wishlist is empty, so there is nothing to monitor.")
+        report_delivery(notifier, state)
         return
 
     # Let a stop signal reach the finally below, so Chrome doesn't stay open
@@ -83,9 +88,23 @@ def run_monitor(args):
         print("Stopped.")
     finally:
         browser.close()
-    if args.once and notifier.failed:
-        # Fail the workflow, so GitHub emails you when Telegram can't
-        sys.exit("A Telegram message could not be delivered. Check both secrets.")
+    if args.once:
+        report_delivery(notifier, state)
+
+
+def report_delivery(notifier, state):
+    """Fail the workflow when Telegram is down, so GitHub emails you, but only once a day."""
+    if not notifier.failed:
+        if notifier.delivered and state.data.pop("telegram_failed_at", None):
+            state.save()
+        return
+    message = "A Telegram message could not be delivered. Check both secrets."
+    if time.time() - state.data.get("telegram_failed_at", 0) < FAIL_AGAIN_AFTER:
+        print(f"::warning::{message}")
+        return
+    state.data["telegram_failed_at"] = time.time()
+    state.save()
+    sys.exit(message)
 
 
 def main(argv=None):
