@@ -1,0 +1,90 @@
+{
+  "items": {
+    "01110810||800": {
+      "failures": 0,
+      "available": [],
+      "code": "11110810",
+      "name": "LEATHER KITTEN HEEL ANKLE BOOTS",
+      "confirmed_sizes": [
+        "42",
+        "41"
+      ]
+    },
+    "11110810|605733085|": {
+      "failures": 0,
+      "name": "LEATHER KITTEN HEEL ANKLE BOOTS",
+      "confirmed_sizes": [
+        "41",
+        "42"
+      ],
+      "available": []
+    },
+    "12341710|545479217|": {
+      "failures": 0,
+      "name": "WEDGE HEELED SANDALS",
+      "confirmed_sizes": [
+        "40",
+        "41",
+        "42"
+      ],
+      "available": []
+    },
+    "04088244|563625610|": {
+      "failures": 0,
+      "name": "JEANS ZW COLLECTION CUFFED BALLOON  MID-WAIST JACQUARD",
+      "confirmed_sizes": [
+        "38"
+      ],
+      "available": []
+    },
+    "02678703|565418292|": {
+      "failures": 0,
+      "name": "LACE CAMISOLE TOP",
+      "confirmed_sizes": [
+        "any"
+      ],
+      "available": [
+        "565418292:l",
+        "565418292:m",
+        "565418292:s",
+        "565418292:xs"
+      ]
+    },
+    "05344801|603134047|": {
+      "failures": 0,
+      "name": "VELVET LACE CAMISOLE DRESS",
+      "confirmed_sizes": [
+        "any"
+      ],
+      "available": [
+        "603134047:xs"
+      ]
+    },
+    "01355106|555133019|": {
+      "failures": 0,
+      "name": "STRAPPY BODYSUIT WITH POLYAMIDE",
+      "confirmed_sizes": [
+        "xs"
+      ],
+      "available": []
+    },
+    "01131829|587351509|": {
+      "failures": 0,
+      "name": "CORSETRY-INSPIRED LACE TOP",
+      "confirmed_sizes": [
+        "s"
+      ],
+      "available": []
+    },
+    "08727423||406": {
+      "failures": 0,
+      "available": []
+    }
+  },
+  "halted": null,
+  "notices": {
+    "missing:08727423||406": "\u26a0\ufe0f I can't find this item on Zara Greece. The product is not on Zara Greece\nI'll keep looking in case it returns.\nCode 8727/423"
+  },
+  "telegram_offset": 224194863,
+  "blocked_rounds": 0
+}
